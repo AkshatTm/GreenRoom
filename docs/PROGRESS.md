@@ -97,3 +97,30 @@
 - [x] History screen with human status labels, Open folder, and Delete to Windows Recycle Bin (`trash` crate) with confirmation dialog
 - [x] Section 22 items 1, 3, 6, 7, 8, 11, 12 verified and covered by `src-tauri/tests/review_rules.rs`
 - [x] Vitest 66/66, Rust 13/13, ESLint, `tsc --noEmit`, `cargo clippy -D warnings` all green
+
+---
+
+## Phase 4 — Transcription and Metrics
+
+### Gate Checklist
+- [x] Python ASR worker (`asr/`) pinned with `asr/uv.lock` (`crisperwhisper[transformers]==2.1.0`, `torch==2.9.1+cu128`, Python 3.11)
+- [x] Worker JSON-lines stdin/stdout protocol (`ping`, `load`, `transcribe`, `shutdown`, `pong`, `progress`, `result`, `error`) with OOM fallback (`requested -> medium CUDA -> CPU float32`); 4/4 `pytest` tests passing
+- [x] Rust `AsrManager` supervisor (warm background worker, `HF_HOME` in `%APPDATA%\...\models`, `logs/asr.log` telemetry, `asr_setup`, `asr_self_test`, `asr_status`)
+- [x] Persistent FIFO `JobQueue` (`queued -> transcribing -> computing -> done|error`), automatic resume on restart, ETA estimation from last 5 RTFs, `job://update` events, `retry_processing`
+- [x] Rust deterministic metrics engine (`src-tauri/src/metrics/mod.rs`) covering all 18 Section 8.2 metrics and Section 8.3 segmentation
+- [x] Fixture suite (`src-tauri/tests/metrics_fixtures.rs`: `empty`, `single_word`, `fillers_and_repeats`, `invalid_marks`): all passing
+- [x] Summary screen with metric tiles, skeleton loading shapes (no shimmer), synced clickable transcript with distinct highlight shapes + legend, results strictly locked (`code: "locked"`) until Pass 3 is saved
+- [ ] Real RTX 2050 CUDA `pong` + `selftest.wav` verification (currently syncing 2.7 GiB CUDA PyTorch wheel in background — will record exact output upon completion)
+
+---
+
+## Phase 5 — Report and Progress
+
+### Gate Checklist
+- [x] Rust report generator (`src-tauri/src/report/mod.rs`) matching SPEC.md Section 11 verbatim (`n/a` for empties, `m:ss` durations, sorted candidate fillers, up to 7 processed sessions trend joined by ` → `)
+- [x] `insta` snapshot test (`src-tauri/tests/report_snapshot.rs`) passing and verified with zero `{{` placeholders
+- [x] `build_report` (writes `sessions/<id>/report.md`), `save_report_as` (native Windows save dialog), `copy_report` (UTF-8 Windows clipboard), `open_session_folder`, and `exported` status transition
+- [x] Progress engine (`src-tauri/src/progress/mod.rs`) with local-date streak calculation (tested across month boundaries, duplicates, and gaps) and weekly session counter
+- [x] Progress screen with 5 Recharts small-multiple line charts (`1.5 px --cue`, dots on hover only, `130–160 WPM` comfortable band, `< 2` sessions empty state)
+- [x] Home screen with 3 MetricTiles, Yesterday's focus panel, last 3 sessions, and tomorrow's focus carry-over wired end-to-end
+- [x] Rust 19/19 tests, Vitest 66/66, `pytest` 4/4, `tsc --noEmit`, `eslint src`, `cargo clippy --all-targets -- -D warnings`: all green

@@ -1,0 +1,85 @@
+---
+source: tests/report_snapshot.rs
+expression: md
+---
+# Speech Session Report — 2026-12-06 — Session #4
+
+## Setup
+- Mode: Solo speech
+- Topic: Does remote work make teams more productive? (Technology)
+- Research: 3:00 | Target: 5:00 | Actual speaking: 5:04
+- Overtime: 0:04 | Undertime: 0:00
+- Transcribed on: cuda (turbo) in 24.6s
+
+## Research notes
+Deep work vs onboarding friction.
+
+## Self-review (Vinh Giang passes)
+
+### 🎧 Pass 1 — Audio only (self-score 85/100)
+| Red flag | Rating |
+|---|---|
+| Stutter / restarting sentences | Never (0) |
+| Filler sounds (um, uh) | Sometimes (1) |
+| Filler words (like, so, basically, actually) | Never (0) |
+| Too fast | Never (0) |
+| Too slow | Never (0) |
+| Monotone voice | Never (0) |
+| Voice trails off at the end of sentences | Never (0) |
+| Long awkward pauses | Often (2) |
+| Unclear pronunciation / mumbling | Never (0) |
+| Too quiet / volume drops | Never (0) |
+Notes: Clearer pace.
+
+### 🎥 Pass 2 — Video only (self-score 94/100)
+| Red flag | Rating |
+|---|---|
+| No eye contact with the camera | Sometimes (1) |
+| No hand movement / hands hidden | Never (0) |
+| Too much / distracting hand movement | Never (0) |
+| Fidgeting (face, hair, objects) | Never (0) |
+| Stiff or slouched posture | Never (0) |
+| Swaying / rocking | Never (0) |
+| Looking down or away at the end of sentences | Never (0) |
+| Blank or tense facial expression | Never (0) |
+| Nervous smile / laugh | Never (0) |
+Notes: n/a
+
+### 🎬 Pass 3 — Both (self-score 100/100)
+| Red flag | Rating |
+|---|---|
+| Energy doesn't match the words | Never (0) |
+| Weak or slow opening | Never (0) |
+| Rushed or missing conclusion | Never (0) |
+| Point unclear / rambling | Never (0) |
+| Didn't sound confident | Never (0) |
+| Repeated the same point | Never (0) |
+Notes: Good close.
+
+Overall self-score: 92/100
+
+## Measured metrics (computed by code)
+- Words per minute: 142.1 | by minute: 148.0, 141.5, 139.2, 140.0, 141.8
+- um/uh: 15 (3.0/min)
+- Repeats: 3 | False starts: 1
+- Long pauses (>2s): 1 | Longest: 2.8s at 1:14
+- Start delay: 0:01
+- Candidate fillers: like 4, so 3, you know 2
+- Sections: intro 0:41, body 3:35, conclusion 0:48
+
+## Trend (last 7 sessions, oldest → newest)
+| Metric | Trend |
+|---|---|
+| um/uh per min | 6.1 → 3.0 |
+| Candidate fillers per min | 4.2 → 1.8 |
+| WPM | 154.0 → 142.1 |
+| Long pauses | 3 → 1 |
+| Self-score | 68 → 92 |
+
+## Yesterday's focus
+- Focus: Pause silently instead of saying um.
+- Worked on it: yes — Held two silent pauses.
+
+## Transcript (verbatim, timestamps every sentence)
+[0:01] So [UM] today I want to discuss remote work.
+[0:06] Deep work improves when interruptions drop.

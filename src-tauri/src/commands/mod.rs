@@ -6,23 +6,30 @@ use std::sync::Mutex;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_dialog::DialogExt;
 
+use crate::asr::{AsrManager, AsrSelfTestResult};
 use crate::capture::CaptureManager;
 use crate::config_files::{load_configs, AppConfigs, DataDirs};
 use crate::db::{
     delete_session_row, enqueue_job, get_reviews, get_session_row, insert_session,
-    latest_job_for_session, latest_next_focus, list_session_summaries, overall_self_score,
+    latest_job_for_session, list_session_summaries, mark_session_exported, overall_self_score,
     save_focus_check as db_save_focus_check, save_review_pass, set_next_focus as db_set_next_focus,
     JobInfo, NewSessionInput, ReviewRecord, SessionSummaryRow,
 };
 use crate::error::{AppError, AppResult};
+use crate::jobs::{load_session_results, JobQueue, SessionResults};
+use crate::progress::load_progress_data;
+use crate::report::{build_and_write_report, copy_text_to_windows_clipboard};
 use crate::settings::{apply_settings_patch, load_settings, AppSettings, SettingsPatch};
 
 pub struct AppState {
     pub db: Mutex<Connection>,
     pub dirs: DataDirs,
     pub capture: CaptureManager,
+    pub asr: AsrManager,
+    pub jobs: JobQueue,
 }
 
 impl AppState {
@@ -166,27 +173,6 @@ pub struct AsrSetupEvent {
     pub size_label: Option<String>,
 }
 
-fn detect_nvidia_gpu() -> (Option<String>, Option<String>) {
-    let output = Command::new("nvidia-smi")
-        .args([
-            "--query-gpu=name,driver_version",
-            "--format=csv,noheader",
-        ])
-        .output();
-    let Ok(out) = output else {
-        return (None, None);
-    };
-    if !out.status.success() {
-        return (None, None);
-    }
-    let text = String::from_utf8_lossy(&out.stdout);
-    let Some(line) = text.lines().next() else {
-        return (None, None);
-    };
-    let mut parts = line.split(',').map(|s| s.trim().to_string());
-    (parts.next(), parts.next())
-}
-
 fn build_session_detail(state: &AppState, id: &str) -> AppResult<SessionDetail> {
     let configs = state.load_configs()?;
     let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
@@ -242,14 +228,12 @@ fn build_session_detail(state: &AppState, id: &str) -> AppResult<SessionDetail> 
 pub fn app_info(state: State<'_, AppState>) -> AppResult<AppInfo> {
     let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
     let settings = load_settings(&conn)?;
-    let (gpu_name, driver_version) = detect_nvidia_gpu();
+    let (gpu_name, driver_version) = AsrManager::detect_nvidia_gpu();
     Ok(AppInfo {
         version: env!("CARGO_PKG_VERSION").to_string(),
         data_dir: state.dirs.root.to_string_lossy().to_string(),
         config_dir: state.dirs.config.to_string_lossy().to_string(),
-        encoder: settings
-            .encoder
-            .unwrap_or_else(|| "libx264".to_string()),
+        encoder: settings.encoder.unwrap_or_else(|| "libx264".to_string()),
         setup_completed: settings.setup_completed,
         setup_skipped: settings.setup_skipped,
         gpu_name,
@@ -352,35 +336,44 @@ pub fn mark_hotkey(state: State<'_, AppState>, kind: String) -> AppResult<i64> {
 }
 
 #[tauri::command]
-pub fn stop_recording(
-    state: State<'_, AppState>,
+pub async fn stop_recording(
+    app: AppHandle,
     input: RecordingStopInput,
     on_stage: Channel<SavingStageEvent>,
 ) -> AppResult<String> {
-    let finished = state.capture.stop_recording(on_stage)?;
-    let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-    let row = insert_session(
-        &conn,
-        NewSessionInput {
-            id: Some(finished.session_id),
-            local_date: None,
-            topic: input.topic,
-            topic_category: input.topic_category,
-            research_seconds: input.research_seconds,
-            target_seconds: input.target_seconds,
-            research_notes: input.research_notes,
-            recording_file: finished.recording_file,
-            recording_duration_ms: finished.duration_ms,
-            intro_mark_ms: finished.intro_mark_ms,
-            conclusion_mark_ms: finished.conclusion_mark_ms,
-            marks_invalid: finished.marks_invalid,
-            camera_name: finished.camera_name,
-            mic_name: finished.mic_name,
-            encoder: finished.encoder,
-        },
-    )?;
-    enqueue_job(&conn, &row.id)?;
-    Ok(row.id)
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let finished = state.capture.stop_recording(on_stage)?;
+        let session_id = {
+            let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
+            let row = insert_session(
+                &conn,
+                NewSessionInput {
+                    id: Some(finished.session_id),
+                    local_date: None,
+                    topic: input.topic,
+                    topic_category: input.topic_category,
+                    research_seconds: input.research_seconds,
+                    target_seconds: input.target_seconds,
+                    research_notes: input.research_notes,
+                    recording_file: finished.recording_file,
+                    recording_duration_ms: finished.duration_ms,
+                    intro_mark_ms: finished.intro_mark_ms,
+                    conclusion_mark_ms: finished.conclusion_mark_ms,
+                    marks_invalid: finished.marks_invalid,
+                    camera_name: finished.camera_name,
+                    mic_name: finished.mic_name,
+                    encoder: finished.encoder,
+                },
+            )?;
+            enqueue_job(&conn, &row.id)?;
+            row.id
+        };
+        state.jobs.wake();
+        Ok(session_id)
+    })
+    .await
+    .map_err(|e| AppError::capture(e.to_string()))?
 }
 
 #[tauri::command]
@@ -426,13 +419,15 @@ pub fn save_focus_check(
 }
 
 #[tauri::command]
-pub fn get_results(state: State<'_, AppState>, id: String) -> AppResult<serde_json::Value> {
+pub fn get_results(state: State<'_, AppState>, id: String) -> AppResult<SessionResults> {
     let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
     let row = get_session_row(&conn, &id)?;
     if row.transcript_revealed_at.is_none() {
         return Err(AppError::locked("Complete Pass 3 to reveal results"));
     }
-    Err(AppError::new("not_ready", "Transcription not finished yet"))
+    let settings = load_settings(&conn)?;
+    let session_dir = state.session_dir(&id);
+    load_session_results(&conn, &session_dir, &id, &settings.asr_device)
 }
 
 #[tauri::command]
@@ -449,35 +444,79 @@ pub fn set_next_focus(
 }
 
 #[tauri::command]
-pub fn retry_processing(_id: String) -> AppResult<()> {
+pub fn retry_processing(state: State<'_, AppState>, id: String) -> AppResult<()> {
+    {
+        let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
+        let _ = get_session_row(&conn, &id)?;
+        enqueue_job(&conn, &id)?;
+    }
+    state.jobs.wake();
     Ok(())
 }
 
 #[tauri::command]
-pub fn build_report(_id: String) -> AppResult<String> {
-    Err(AppError::new("not_ready", "Report builder arrives in Phase 5"))
+pub fn build_report(state: State<'_, AppState>, id: String) -> AppResult<String> {
+    let configs = state.load_configs()?;
+    let session_dir = state.session_dir(&id);
+    let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
+    build_and_write_report(&conn, &session_dir, &id, &configs)
 }
 
 #[tauri::command]
-pub fn save_report_as(_id: String) -> AppResult<Option<String>> {
-    Err(AppError::new("not_ready", "Report export arrives in Phase 5"))
+pub async fn save_report_as(app: AppHandle, id: String) -> AppResult<Option<String>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let configs = state.load_configs()?;
+        let session_dir = state.session_dir(&id);
+        let (report_md, session_number) = {
+            let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
+            let row = get_session_row(&conn, &id)?;
+            let md = build_and_write_report(&conn, &session_dir, &id, &configs)?;
+            (md, row.session_number)
+        };
+
+        let file_name = format!("speakmirror-session-{session_number}.md");
+        let chosen = app
+            .dialog()
+            .file()
+            .set_title("Save speech session report")
+            .set_file_name(&file_name)
+            .add_filter("Markdown", &["md"])
+            .blocking_save_file();
+
+        let Some(file_path) = chosen else {
+            return Ok(None);
+        };
+        let path_buf = file_path
+            .into_path()
+            .map_err(|e| AppError::io(e.to_string()))?;
+        std::fs::write(&path_buf, report_md)?;
+        {
+            let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
+            mark_session_exported(&conn, &id)?;
+        }
+        Ok(Some(path_buf.to_string_lossy().to_string()))
+    })
+    .await
+    .map_err(|e| AppError::io(e.to_string()))?
 }
 
 #[tauri::command]
-pub fn copy_report(_id: String) -> AppResult<()> {
-    Err(AppError::new("not_ready", "Report copy arrives in Phase 5"))
+pub fn copy_report(state: State<'_, AppState>, id: String) -> AppResult<()> {
+    let configs = state.load_configs()?;
+    let session_dir = state.session_dir(&id);
+    let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
+    let report_md = build_and_write_report(&conn, &session_dir, &id, &configs)?;
+    copy_text_to_windows_clipboard(&report_md)?;
+    mark_session_exported(&conn, &id)?;
+    Ok(())
 }
 
 #[tauri::command]
 pub fn get_progress(state: State<'_, AppState>) -> AppResult<ProgressData> {
+    let configs = state.load_configs()?;
     let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-    let latest_focus = latest_next_focus(&conn)?;
-    Ok(ProgressData {
-        streak_days: 0,
-        sessions_this_week: 0,
-        latest_focus,
-        points: Vec::new(),
-    })
+    load_progress_data(&conn, &configs.checklists, None)
 }
 
 #[tauri::command]
@@ -492,29 +531,67 @@ pub fn delete_session(state: State<'_, AppState>, id: String) -> AppResult<()> {
 }
 
 #[tauri::command]
-pub fn asr_status() -> AppResult<AsrStatus> {
-    let (gpu_name, driver_version) = detect_nvidia_gpu();
-    Ok(AsrStatus {
-        env_ready: false,
-        model_ready: false,
-        worker_running: false,
-        model_loaded: false,
-        device: None,
-        gpu_name,
-        driver_version,
-        model: None,
-        last_error: None,
+pub async fn asr_status(app: AppHandle) -> AppResult<AsrStatus> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        state.asr.status(&state.dirs)
     })
+    .await
+    .map_err(|e| AppError::asr(e.to_string()))?
 }
 
 #[tauri::command]
-pub fn asr_setup(_on_event: Channel<AsrSetupEvent>) -> AppResult<()> {
-    Err(AppError::asr("ASR setup arrives in Phase 4"))
+pub async fn asr_setup(
+    app: AppHandle,
+    on_event: Channel<AsrSetupEvent>,
+) -> AppResult<()> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let settings = {
+            let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
+            load_settings(&conn)?
+        };
+        let _ = state.asr.run_setup(
+            &state.dirs,
+            &settings.asr_model,
+            &settings.asr_device,
+            &on_event,
+        )?;
+        {
+            let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
+            let _ = apply_settings_patch(
+                &conn,
+                SettingsPatch {
+                    setup_completed: Some(true),
+                    setup_skipped: Some(false),
+                    ..Default::default()
+                },
+            )?;
+        }
+        if let Ok(status) = state.asr.status(&state.dirs) {
+            let _ = app.emit("asr://status", status);
+        }
+        state.jobs.wake();
+        Ok(())
+    })
+    .await
+    .map_err(|e| AppError::asr(e.to_string()))?
 }
 
 #[tauri::command]
-pub fn asr_self_test() -> AppResult<serde_json::Value> {
-    Err(AppError::asr("ASR self-test arrives in Phase 4"))
+pub async fn asr_self_test(app: AppHandle) -> AppResult<AsrSelfTestResult> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let settings = {
+            let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
+            load_settings(&conn)?
+        };
+        state
+            .asr
+            .self_test(&state.dirs, &settings.asr_model, &settings.asr_device)
+    })
+    .await
+    .map_err(|e| AppError::asr(e.to_string()))?
 }
 
 fn open_in_explorer(path: &std::path::Path) -> AppResult<()> {
