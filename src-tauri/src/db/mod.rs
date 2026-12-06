@@ -487,6 +487,45 @@ pub fn save_focus_check(
     Ok(())
 }
 
+pub fn mark_session_processing(conn: &Connection, session_id: &str) -> AppResult<()> {
+    let row = get_session_row(conn, session_id)?;
+    if row.status != "exported" {
+        conn.execute(
+            "UPDATE sessions SET status = 'processing' WHERE id = ?1",
+            params![session_id],
+        )?;
+    }
+    Ok(())
+}
+
+pub fn mark_session_processed(conn: &Connection, session_id: &str) -> AppResult<()> {
+    let row = get_session_row(conn, session_id)?;
+    if row.status == "exported" {
+        return Ok(());
+    }
+    let next_status = if row.transcript_revealed_at.is_some() && row.focus_done.is_some() {
+        "reviewed"
+    } else {
+        "processed"
+    };
+    conn.execute(
+        "UPDATE sessions SET status = ?1 WHERE id = ?2",
+        params![next_status, session_id],
+    )?;
+    Ok(())
+}
+
+pub fn mark_session_error(conn: &Connection, session_id: &str) -> AppResult<()> {
+    let row = get_session_row(conn, session_id)?;
+    if row.status != "exported" {
+        conn.execute(
+            "UPDATE sessions SET status = 'error' WHERE id = ?1",
+            params![session_id],
+        )?;
+    }
+    Ok(())
+}
+
 pub fn set_next_focus(conn: &Connection, session_id: &str, text: &str) -> AppResult<()> {
     let _ = get_session_row(conn, session_id)?;
     conn.execute(

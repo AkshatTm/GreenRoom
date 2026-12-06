@@ -83,3 +83,17 @@
 ### Needs Manual Check (Phase 2)
 - Record a full 5:00 take on the laptop, clap visibly while pressing `I` and `C`, and verify A/V sync and mark accuracy within ±200 ms.
 - Unplug/disable the webcam mid-take to verify the disconnect banner and partial take continuation to Review.
+
+---
+
+## Phase 3 — Review
+
+### Gate Checklist
+- [x] Review player using Tauri asset protocol (`convertFileSrc`, scoped strictly to `$APPDATA/sessions/**`)
+- [x] Audio-only pass hides video and renders 2,000-peak `WaveformCanvas` with playhead and click-to-seek; Video-only pass mutes `<video>`; Both pass plays normally
+- [x] Playback speeds (`0.75×`, `1×`, `1.25×`), seek slider, keyboard shortcuts (`Space`, `←`/`→` 5 s, `↑`/`↓` checklist row, `0`/`1`/`2` rate)
+- [x] Stepper rail with locked/current/done states, strictly ordered passes, completeness validation with `"Rate this"` inline error, read-only lock after Pass 3 reveal
+- [x] Focus check saves `yes` / `no` / `skipped` (when no previous focus) and advances session status cleanly
+- [x] History screen with human status labels, Open folder, and Delete to Windows Recycle Bin (`trash` crate) with confirmation dialog
+- [x] Section 22 items 1, 3, 6, 7, 8, 11, 12 verified and covered by `src-tauri/tests/review_rules.rs`
+- [x] Vitest 66/66, Rust 13/13, ESLint, `tsc --noEmit`, `cargo clippy -D warnings` all green
