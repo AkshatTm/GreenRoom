@@ -1,0 +1,50 @@
+{
+  "passes": [
+    {
+      "pass": "audio",
+      "checklist": "A",
+      "title": "Pass 1 — Audio only",
+      "items": [
+        { "id": "A1", "label": "Stutter / restarting sentences" },
+        { "id": "A2", "label": "Filler sounds (um, uh)" },
+        { "id": "A3", "label": "Filler words (like, so, basically, actually)" },
+        { "id": "A4", "label": "Too fast" },
+        { "id": "A5", "label": "Too slow" },
+        { "id": "A6", "label": "Monotone voice" },
+        { "id": "A7", "label": "Voice trails off at the end of sentences" },
+        { "id": "A8", "label": "Long awkward pauses" },
+        { "id": "A9", "label": "Unclear pronunciation / mumbling" },
+        { "id": "A10", "label": "Too quiet / volume drops" }
+      ]
+    },
+    {
+      "pass": "video",
+      "checklist": "B",
+      "title": "Pass 2 — Video only",
+      "items": [
+        { "id": "B1", "label": "No eye contact with the camera" },
+        { "id": "B2", "label": "No hand movement / hands hidden" },
+        { "id": "B3", "label": "Too much / distracting hand movement" },
+        { "id": "B4", "label": "Fidgeting (face, hair, objects)" },
+        { "id": "B5", "label": "Stiff or slouched posture" },
+        { "id": "B6", "label": "Swaying / rocking" },
+        { "id": "B7", "label": "Looking down or away at the end of sentences" },
+        { "id": "B8", "label": "Blank or tense facial expression" },
+        { "id": "B9", "label": "Nervous smile / laugh" }
+      ]
+    },
+    {
+      "pass": "both",
+      "checklist": "C",
+      "title": "Pass 3 — Both",
+      "items": [
+        { "id": "C1", "label": "Energy doesn't match the words" },
+        { "id": "C2", "label": "Weak or slow opening" },
+        { "id": "C3", "label": "Rushed or missing conclusion" },
+        { "id": "C4", "label": "Point unclear / rambling" },
+        { "id": "C5", "label": "Didn't sound confident" },
+        { "id": "C6", "label": "Repeated the same point" }
+      ]
+    }
+  ]
+}

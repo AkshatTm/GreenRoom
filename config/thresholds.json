@@ -1,0 +1,10 @@
+{
+  "research_seconds": 180,
+  "target_seconds": 300,
+  "amber_warning_seconds": 30,
+  "long_pause_seconds": 2.0,
+  "max_recording_seconds": 600,
+  "recording_cap_warning_seconds": 60,
+  "playback_speeds": [0.75, 1, 1.25],
+  "seek_step_seconds": 5
+}

@@ -1,0 +1,14 @@
+{
+  "name": "speakmirror",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "install:all": "npm install && npm install --prefix web",
+    "dev": "concurrently --names web --prefix-colors cyan \"npm run dev --prefix web\"",
+    "test": "npm test --prefix web",
+    "build": "npm run build --prefix web"
+  },
+  "devDependencies": {
+    "concurrently": "10.1.0"
+  }
+}

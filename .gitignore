@@ -1,0 +1,15 @@
+node_modules/
+target/
+dist/
+.next/
+data/
+models/
+recordings/
+asr/.venv/
+asr/__pycache__/
+*.pyc
+*.tsbuildinfo
+.env*
+src-tauri/binaries/*.exe
+.agents/
+skills-lock.json
