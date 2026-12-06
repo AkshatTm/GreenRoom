@@ -1,0 +1,49 @@
+{
+  "name": "fillers_and_repeats",
+  "words": [
+    { "word": "So,", "start": 1.0, "end": 1.3 },
+    { "word": "[UM]", "start": 1.4, "end": 1.8 },
+    { "word": "you", "start": 2.0, "end": 2.2 },
+    { "word": "know", "start": 2.3, "end": 2.6 },
+    { "word": "the", "start": 2.7, "end": 2.9 },
+    { "word": "um", "start": 3.0, "end": 3.3 },
+    { "word": "the", "start": 3.4, "end": 3.6 },
+    { "word": "I", "start": 3.7, "end": 3.9 },
+    { "word": "I", "start": 4.0, "end": 4.2 },
+    { "word": "I", "start": 4.3, "end": 4.5 },
+    { "word": "prod-", "start": 4.6, "end": 5.0 },
+    { "word": "product", "start": 5.1, "end": 5.6 },
+    { "word": "-", "start": 5.7, "end": 5.8 },
+    { "word": "like", "start": 8.2, "end": 8.5 },
+    { "word": "you", "start": 61.0, "end": 61.4 },
+    { "word": "[UH]", "start": 61.5, "end": 62.0 },
+    { "word": "know", "start": 62.1, "end": 62.5 },
+    { "word": "works.", "start": 64.5, "end": 65.0 }
+  ],
+  "recording_duration_s": 90.0,
+  "intro_mark_ms": 11000,
+  "conclusion_mark_ms": 55000,
+  "marks_invalid": false,
+  "target_seconds": 60,
+  "expected": {
+    "speaking_duration_s": 64.0,
+    "start_delay_s": 1.0,
+    "total_words": 15,
+    "um_uh_count": 3,
+    "candidate_filler_counts": {
+      "like": 1,
+      "so": 1,
+      "you know": 2
+    },
+    "repeat_count": 3,
+    "false_start_count": 1,
+    "long_pause_count": 2,
+    "longest_pause_s": 52.5,
+    "longest_pause_at_s": 8.5,
+    "intro_duration_s": 10.0,
+    "conclusion_duration_s": 10.0,
+    "body_duration_s": 44.0,
+    "overtime_s": 4.0,
+    "undertime_s": 0.0
+  }
+}

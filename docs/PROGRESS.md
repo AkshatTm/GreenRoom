@@ -41,3 +41,25 @@
 
 ## Needs Manual Check
 *(Populated as hardware-dependent gates are reached.)*
+
+---
+
+## Phase 1 — Skeleton and Data
+
+### Gate Checklist
+- [x] Tauri 2 + Vite React 19 + TypeScript (strict) + Tailwind CSS 4 + `@fontsource-variable/inter` (`opsz.css`) + `src/design/tokens.css` wired
+- [x] Layout shell (216 px sidebar, left-aligned 1120 px content area, focus-mode hiding) and all 9 routes (`/`, `/practice`, `/review/:id`, `/summary/:id`, `/history`, `/progress`, `/settings`, `/setup`, `/gallery`)
+- [x] `src/api/` typed adapter with Tauri and mock (`npm run dev:mock`) implementations; verified HTTP 200 on `localhost:1420`
+- [x] `rusqlite` (`bundled`) + `rusqlite_migration` schema for `sessions`, `reviews`, `jobs`, `metrics`, `settings`; config defaults copied to `%APPDATA%\com.akshattomar.speakmirror\config\` on first run
+- [x] Pure TS modules (`config`, `timer`, `marks`, `scoring`, `review-flow`, `topics`, `format`, `transcript-decorate`) ported without importing `legacy/`
+- [x] Vitest: 66/66 passed (`npm run test`)
+- [x] Rust unit tests: 4/4 passed (`cargo test`)
+- [x] Python ASR protocol tests: 4/4 passed (`pytest asr/tests`, `asr/uv.lock` pinned)
+- [x] `tsc --noEmit`: clean (note: pinned `typescript@6.0.3` for `typescript-eslint@8.74.0` peer compatibility)
+- [x] `eslint .`: clean (0 errors, 0 warnings)
+- [x] `cargo clippy --all-targets -- -D warnings`: clean
+- [x] Zero browser capture APIs and zero code comments verified across `src/`, `src-tauri/src/`, and `asr/`
+
+### How to Run
+- Browser mock mode: `npm run dev:mock`
+- Desktop dev mode: `powershell -ExecutionPolicy Bypass -File scripts/fetch-sidecars.ps1` then `npm run tauri dev`

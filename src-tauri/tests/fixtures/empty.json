@@ -1,0 +1,30 @@
+{
+  "name": "empty",
+  "words": [],
+  "recording_duration_s": 10.0,
+  "intro_mark_ms": null,
+  "conclusion_mark_ms": null,
+  "marks_invalid": false,
+  "target_seconds": 300,
+  "expected": {
+    "speaking_duration_s": 0.0,
+    "start_delay_s": 0.0,
+    "total_words": 0,
+    "wpm_overall": 0.0,
+    "wpm_by_minute": [],
+    "um_uh_count": 0,
+    "um_uh_per_min": 0.0,
+    "candidate_filler_counts": {},
+    "candidate_fillers_per_min": 0.0,
+    "repeat_count": 0,
+    "false_start_count": 0,
+    "long_pause_count": 0,
+    "longest_pause_s": null,
+    "longest_pause_at_s": null,
+    "intro_duration_s": null,
+    "conclusion_duration_s": null,
+    "body_duration_s": 0.0,
+    "overtime_s": 0.0,
+    "undertime_s": 300.0
+  }
+}

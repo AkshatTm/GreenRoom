@@ -1,0 +1,25 @@
+import path from "node:path";
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
+
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), tailwindcss()],
+  resolve: {
+    alias: {
+      "@": path.resolve(import.meta.dirname, "src"),
+      "@config": path.resolve(import.meta.dirname, "config"),
+    },
+  },
+  define: {
+    "import.meta.env.VITE_API": JSON.stringify(mode === "mock" ? "mock" : "tauri"),
+  },
+  clearScreen: false,
+  server: {
+    port: 1420,
+    strictPort: true,
+    watch: {
+      ignored: ["**/src-tauri/**", "**/legacy/**", "**/asr/**"],
+    },
+  },
+}));

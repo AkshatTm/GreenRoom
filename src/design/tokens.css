@@ -1,0 +1,54 @@
+:root {
+  --bg: #161B22;
+  --surface-1: #1F2630;
+  --surface-2: #262E3A;
+  --surface-3: #2F3846;
+  --border: #2C3542;
+  --border-strong: #3A4555;
+  --text: #E7EBF0;
+  --text-muted: #8B96A5;
+  --text-faint: #6B7585;
+  --cue: #7FB4FF;
+  --cue-strong: #A3C8FF;
+  --cue-ink: #0E1A2B;
+  --amber: #F0B44C;
+  --tally: #F2555A;
+  --done: #4CC38A;
+  --violet: #B39DFF;
+  --hl-sound: rgba(242, 85, 90, 0.22);
+  --hl-candidate: #F0B44C;
+  --hl-repeat: #B39DFF;
+  --hl-pause-bg: #2F3846;
+  --scrim: linear-gradient(to top, rgba(10, 13, 18, 0.78), rgba(10, 13, 18, 0));
+
+  --font: "Inter Variable", "Inter", system-ui, sans-serif;
+  --fs-12: 12px;
+  --fs-14: 14px;
+  --fs-16: 16px;
+  --fs-20: 20px;
+  --fs-28: 28px;
+  --fs-40: 40px;
+  --fs-timer-research: 96px;
+  --fs-timer-speak: 128px;
+  --lh-tight: 1.15;
+  --lh-body: 1.5;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 64px;
+  --r-control: 6px;
+  --r-panel: 10px;
+  --r-stage: 16px;
+  --r-pill: 999px;
+
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 400ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--cue);
+}

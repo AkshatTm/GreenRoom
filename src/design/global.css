@@ -1,0 +1,125 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@theme {
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-text-faint: var(--text-faint);
+  --color-cue: var(--cue);
+  --color-cue-strong: var(--cue-strong);
+  --color-cue-ink: var(--cue-ink);
+  --color-amber: var(--amber);
+  --color-tally: var(--tally);
+  --color-done: var(--done);
+  --color-violet: var(--violet);
+  --color-hl-sound: var(--hl-sound);
+  --color-hl-candidate: var(--hl-candidate);
+  --color-hl-repeat: var(--hl-repeat);
+  --color-hl-pause-bg: var(--hl-pause-bg);
+  --color-black: #000000;
+  --color-transparent: transparent;
+
+  --font-sans: var(--font);
+
+  --radius-control: var(--r-control);
+  --radius-panel: var(--r-panel);
+  --radius-stage: var(--r-stage);
+  --radius-pill: var(--r-pill);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--fs-14);
+  line-height: var(--lh-body);
+  font-weight: 400;
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: var(--font);
+  color: inherit;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.stage-scrim {
+  background: var(--scrim);
+}
+
+.stage-border-transition {
+  transition: border-color var(--dur-slow) var(--ease);
+}
+
+@keyframes tally-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.tally-dot-pulse {
+  animation: tally-pulse 1s var(--ease) infinite;
+}
+
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spinner-ring {
+  animation: spin-slow 700ms linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .tally-dot-pulse {
+    animation: none !important;
+    opacity: 1;
+  }
+}
