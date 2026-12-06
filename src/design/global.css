@@ -34,39 +34,41 @@
   --radius-pill: var(--r-pill);
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
 
-html,
-body,
-#root {
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  background-color: var(--bg);
-  color: var(--text);
-  font-family: var(--font);
-  font-size: var(--fs-14);
-  line-height: var(--lh-body);
-  font-weight: 400;
-  color-scheme: dark;
-  -webkit-font-smoothing: antialiased;
-}
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: var(--fs-14);
+    line-height: var(--lh-body);
+    font-weight: 400;
+    color-scheme: dark;
+    -webkit-font-smoothing: antialiased;
+  }
 
-button,
-input,
-select,
-textarea {
-  font-family: var(--font);
-  color: inherit;
-}
+  button,
+  input,
+  select,
+  textarea {
+    font-family: var(--font);
+    color: inherit;
+  }
 
-:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  :focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
 }
 
 .tabular-nums {

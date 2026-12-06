@@ -50,8 +50,9 @@ export function TranscriptLine({
                 type="button"
                 onClick={() => onSeek(item.start)}
                 className={cn(
-                  "inline cursor-pointer border-0 bg-transparent p-0 text-left text-[14px] leading-inherit transition-colors duration-[var(--dur-fast)] hover:text-cue-strong",
-                  highlightClasses[item.highlight],
+                  "inline cursor-pointer border-0 p-0 text-left text-[14px] leading-inherit transition-colors duration-[var(--dur-fast)] hover:text-cue-strong",
+                  item.highlight === "sound" ? highlightClasses.sound : "bg-transparent",
+                  item.highlight !== "sound" && highlightClasses[item.highlight],
                   isCurrent ? "text-cue font-medium" : "text-text",
                 )}
               >

@@ -13,6 +13,7 @@ from speakmirror_asr.protocol import WorkerSession
 
 def main() -> int:
     os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
+    os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
     os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
     warnings.filterwarnings("ignore")
     logging.basicConfig(stream=sys.stderr, level=logging.WARNING)

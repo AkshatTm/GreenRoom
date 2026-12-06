@@ -319,7 +319,7 @@ export function ReviewScreen() {
         </div>
       </div>
 
-      <div className="grid grid-cols-[200px_minmax(0,1fr)_400px] items-start gap-5">
+      <div className="grid grid-cols-[164px_minmax(220px,1fr)_364px] items-start gap-4 xl:grid-cols-[200px_minmax(0,1fr)_400px] xl:gap-5">
         <StepperRail
           items={stepperItems}
           onSelect={(tabId) => {

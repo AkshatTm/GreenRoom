@@ -28,7 +28,7 @@ export function ChecklistRow({
       onClick={onFocus}
       onFocus={onFocus}
       className={cn(
-        "relative flex min-h-12 flex-wrap items-center justify-between gap-3 border-b border-border px-3 py-2 transition-colors duration-[var(--dur-fast)]",
+        "relative flex min-h-12 flex-col items-start gap-2 border-b border-border px-4 py-2.5 transition-colors duration-[var(--dur-fast)] xl:flex-row xl:items-center xl:justify-between xl:gap-3",
         focused && "bg-surface-2",
         unratedError && "bg-surface-2",
       )}

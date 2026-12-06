@@ -112,6 +112,7 @@ export function ProgressScreen() {
                       tick={{ fill: "var(--text-muted)", fontSize: 12 }}
                       tickLine={false}
                       axisLine={false}
+                      allowDecimals={spec.key !== "longPauseCount" && spec.key !== "selfScore"}
                     />
                     {spec.comfortableBand && (
                       <ReferenceArea
@@ -140,6 +141,7 @@ export function ProgressScreen() {
                       dot={false}
                       activeDot={{ r: 4, fill: "var(--cue)", stroke: "var(--bg)", strokeWidth: 2 }}
                       connectNulls
+                      isAnimationActive={false}
                     />
                   </LineChart>
                 </ResponsiveContainer>

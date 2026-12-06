@@ -59,13 +59,7 @@ export function Button({
       <span className={cn("inline-flex items-center gap-2", loading && "opacity-0")}>
         <span>{children}</span>
         {kbd && (
-          <Kbd
-            className={
-              variant === "primary"
-                ? "border-cue-ink/25 bg-cue-ink/15 text-cue-ink"
-                : undefined
-            }
-          >
+          <Kbd tone={variant === "primary" ? "onPrimary" : "default"}>
             {kbd}
           </Kbd>
         )}

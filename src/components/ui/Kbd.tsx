@@ -3,14 +3,18 @@ import { cn } from "@/lib/format";
 
 type KbdProps = {
   children: ReactNode;
+  tone?: "default" | "onPrimary";
   className?: string;
 };
 
-export function Kbd({ children, className }: KbdProps) {
+export function Kbd({ children, tone = "default", className }: KbdProps) {
   return (
     <kbd
       className={cn(
-        "inline-flex h-5 min-w-5 items-center justify-center rounded-[4px] border border-border-strong bg-surface-3 px-1.5 font-sans text-[12px] font-medium leading-none text-text",
+        "inline-flex h-5 min-w-5 items-center justify-center rounded-[4px] border px-1.5 font-sans text-[12px] font-medium leading-none",
+        tone === "onPrimary"
+          ? "border-cue-ink/30 bg-cue-ink/15 text-cue-ink"
+          : "border-border-strong bg-surface-3 text-text",
         className,
       )}
     >

@@ -29,10 +29,10 @@ export function WaveformCanvas({
     ctx.scale(dpr, dpr);
 
     const styles = getComputedStyle(document.documentElement);
-    const mutedColor = styles.getPropertyValue("--text-muted").trim() || "#8B96A5";
-    const cueColor = styles.getPropertyValue("--cue").trim() || "#7FB4FF";
-    const textColor = styles.getPropertyValue("--text").trim() || "#E7EBF0";
-    const bgColor = styles.getPropertyValue("--bg").trim() || "#161B22";
+    const mutedColor = styles.getPropertyValue("--text-muted").trim();
+    const cueColor = styles.getPropertyValue("--cue").trim();
+    const textColor = styles.getPropertyValue("--text").trim();
+    const bgColor = styles.getPropertyValue("--bg").trim();
 
     ctx.fillStyle = bgColor;
     ctx.fillRect(0, 0, width, height);

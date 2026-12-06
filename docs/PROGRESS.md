@@ -1,8 +1,8 @@
 # SpeakMirror v2 — Progress Log
 
 ## Current State
-- **Active Phase**: Step 0 complete -> moving to Phase 1
-- **Next Step**: Move v1 files (`web/`, `package.json`, `package-lock.json`) into `legacy/`, update `config/thresholds.json`, scaffold Tauri 2 + React 19 + Vite + Tailwind CSS 4.
+- **Active Phase**: Phase 6 complete — all 6 phases passed; publishing GitHub Release `v2.0.0`
+- **Next Step**: Tag `v2.0.0`, publish GitHub Release with `SpeakMirror_2.0.0_x64-setup.exe` and `SHA256SUMS.txt`
 
 ---
 
@@ -110,7 +110,10 @@
 - [x] Rust deterministic metrics engine (`src-tauri/src/metrics/mod.rs`) covering all 18 Section 8.2 metrics and Section 8.3 segmentation
 - [x] Fixture suite (`src-tauri/tests/metrics_fixtures.rs`: `empty`, `single_word`, `fillers_and_repeats`, `invalid_marks`): all passing
 - [x] Summary screen with metric tiles, skeleton loading shapes (no shimmer), synced clickable transcript with distinct highlight shapes + legend, results strictly locked (`code: "locked"`) until Pass 3 is saved
-- [ ] Real RTX 2050 CUDA `pong` + `selftest.wav` verification (currently syncing 2.7 GiB CUDA PyTorch wheel in background — will record exact output upon completion)
+- [x] Real RTX 2050 CUDA `pong` + `selftest.wav` verification PASSED:
+  - `pong`: `{"device": "cuda", "gpu": "NVIDIA GeForce RTX 2050", "model_loaded": true, "model": "turbo"}`
+  - `transcribe` (`selftest.wav`, `crisperwhisper[transformers]==2.1.0` without `align` extra): returned `"So [UM] today I want to test the the SpeechMirror microphone and transcription system."` with 14 word-level timestamps on `cuda` (`float16`), preserving both `[UM]` and repeated `"the the"`.
+  - Added `HF_HUB_DISABLE_XET=1` in `asr/speakmirror_asr/worker.py` after diagnosing an `hf-xet` stall behind local proxies.
 
 ---
 
@@ -124,3 +127,30 @@
 - [x] Progress screen with 5 Recharts small-multiple line charts (`1.5 px --cue`, dots on hover only, `130–160 WPM` comfortable band, `< 2` sessions empty state)
 - [x] Home screen with 3 MetricTiles, Yesterday's focus panel, last 3 sessions, and tomorrow's focus carry-over wired end-to-end
 - [x] Rust 19/19 tests, Vitest 66/66, `pytest` 4/4, `tsc --noEmit`, `eslint src`, `cargo clippy --all-targets -- -D warnings`: all green
+
+---
+
+## Phase 6 — Design Pass, Visual QA, Installer & Release
+
+### Gate Checklist
+- [x] All 16 Section 15.5 UI primitives built in `src/components/ui/` and showcased across states on `/gallery`
+- [x] Exact `src/design/tokens.css`, Tailwind 4 `@theme` disabling default Tailwind color palettes, Inter Variable (`@fontsource-variable/inter/opsz.css`), tabular numbers, sentence case, left-aligned content
+- [x] Zero raw hex values in components/screens, zero shadows, zero decorative gradients, zero ALL-CAPS labels, zero monospace, zero code comments
+- [x] Accessibility floor: visible `--focus-ring`, `?` Keyboard shortcuts dialog, non-color highlight shapes (`bg-hl-sound`, dotted amber underline, violet outline, pause chip), `prefers-reduced-motion` support
+- [x] Visual QA loop (Section 15.11) completed across 3 passes on all 9 screens at `1280×800` and `1100×720` (18 screenshots saved in `docs/screenshots/`):
+  - Pass 1 caught & fixed: unlayered `button { color: inherit }` overriding primary/danger/ghost text colors, `bg-transparent` overriding `bg-hl-sound` on `[UM]` tokens, Recharts default entrance animation hiding lines on initial render + fractional Y-axis ticks on `Long pauses`, mirrored text inside mock camera canvas, `History` table overflow at `1100×720`, and `Review` 3-column width balance at `1100×720`.
+  - Pass 2 & Pass 3 verified every fix across both viewports with zero clipping and crisp contrast.
+- [x] `README.md` written with prerequisites, `scripts/fetch-sidecars.ps1`, mock/dev/release build steps, and data folder documentation
+- [x] NSIS per-user installer built with bundled `ffmpeg` and `uv` sidecars via `scripts/build-installer.ps1` (`src-tauri/installer.nsi` + official NSIS 3.13 without `nsis_tauri_utils.dll` to avoid a Windows Defender false positive on the Tauri NSIS plugin):
+  - `dist/release/SpeakMirror_2.0.0_x64-setup.exe` (`46,138,088` bytes, compressed from `169.1 MB`)
+  - SHA-256: `60259dfbfd1faf125a0f28f387e5e458b4882018a9d1debade2419c8c8da1157`
+  - `dist/release/SHA256SUMS.txt` generated alongside
+- [ ] Tag `v2.0.0` and publish GitHub Release with installer + `SHA256SUMS.txt`
+
+---
+
+## Consolidated "Needs Manual Check" List
+1. **5:00 live recording & clap A/V sync test (Phase 2/4)**: Record a full 5:00 speech on the laptop, clap visibly while pressing `I` and `C`, confirm A/V playback sync, confirm marks land within ±200 ms of the clap, and verify verbatim transcription on a full 5-minute take.
+2. **Mid-take camera disconnect (Phase 2)**: Unplug or disable the webcam mid-recording to confirm the disconnect notice appears and the partial take proceeds smoothly to Review.
+3. **Clean Windows 11 user account install (Phase 6)**: Install `SpeakMirror_2.0.0_x64-setup.exe` on a clean Windows 11 user account, complete the first-run Setup screen, and run one full end-to-end session (Device check → Topic → Research → Speak → 3-pass Review → Focus check → Summary → Export).
+4. **Replace `selftest.wav` (optional)**: `src-tauri/resources/selftest.wav` is currently a Windows SAPI clip; replace with your own voice clip anytime if desired.

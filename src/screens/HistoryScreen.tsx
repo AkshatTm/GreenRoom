@@ -74,18 +74,18 @@ export function HistoryScreen() {
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-border text-[12px] font-medium text-text-muted">
-                <th className="px-4 py-3">#</th>
-                <th className="px-4 py-3">Date</th>
-                <th className="px-4 py-3">Topic</th>
-                <th className="px-4 py-3">Length</th>
-                <th className="px-4 py-3">um/uh per min</th>
-                <th className="px-4 py-3">WPM</th>
-                <th className="px-4 py-3">Self-score</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-2.5 py-3">#</th>
+                <th className="px-2.5 py-3">Date</th>
+                <th className="px-2.5 py-3">Topic</th>
+                <th className="px-2.5 py-3">Length</th>
+                <th className="whitespace-nowrap px-2.5 py-3">um/uh</th>
+                <th className="px-2.5 py-3">WPM</th>
+                <th className="whitespace-nowrap px-2.5 py-3">Score</th>
+                <th className="px-2.5 py-3">Status</th>
+                <th className="px-2.5 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border text-[14px]">
+            <tbody className="divide-y divide-border text-[13px]">
               {sessions.map((session) => (
                 <tr
                   key={session.id}
@@ -98,47 +98,52 @@ export function HistoryScreen() {
                   }
                   className="cursor-pointer transition-colors duration-[var(--dur-fast)] hover:bg-surface-2"
                 >
-                  <td className="tabular-nums px-4 py-3 text-text-muted">
+                  <td className="tabular-nums px-2.5 py-3 text-text-muted">
                     {session.sessionNumber}
                   </td>
-                  <td className="tabular-nums whitespace-nowrap px-4 py-3 text-text-muted">
+                  <td className="tabular-nums whitespace-nowrap px-2.5 py-3 text-text-muted">
                     {session.localDate}
                   </td>
-                  <td className="max-w-[260px] truncate px-4 py-3 text-text" title={session.topic}>
+                  <td
+                    className="max-w-[136px] truncate px-2.5 py-3 text-text xl:max-w-[260px]"
+                    title={session.topic}
+                  >
                     {session.topic}
                   </td>
-                  <td className="tabular-nums whitespace-nowrap px-4 py-3 text-text-muted">
+                  <td className="tabular-nums whitespace-nowrap px-2.5 py-3 text-text-muted">
                     {formatDurationMs(session.recordingDurationMs)}
                   </td>
-                  <td className="tabular-nums whitespace-nowrap px-4 py-3 text-text">
+                  <td className="tabular-nums whitespace-nowrap px-2.5 py-3 text-text">
                     {formatOneDecimal(session.umUhPerMin)}
                   </td>
-                  <td className="tabular-nums whitespace-nowrap px-4 py-3 text-text">
+                  <td className="tabular-nums whitespace-nowrap px-2.5 py-3 text-text">
                     {formatOneDecimal(session.wpmOverall)}
                   </td>
-                  <td className="tabular-nums whitespace-nowrap px-4 py-3 text-text">
+                  <td className="tabular-nums whitespace-nowrap px-2.5 py-3 text-text">
                     {session.overallSelfScore !== null ? `${session.overallSelfScore}/100` : "n/a"}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-text-muted">
+                  <td className="whitespace-nowrap px-2.5 py-3 text-text-muted">
                     {formatStatusLabel(session.status)}
                   </td>
                   <td
-                    className="whitespace-nowrap px-4 py-3 text-right"
+                    className="whitespace-nowrap px-2.5 py-3 text-right"
                     onClick={(event) => event.stopPropagation()}
                   >
-                    <div className="inline-flex items-center gap-1">
+                    <div className="inline-flex items-center gap-0.5">
                       <Button
                         variant="ghost"
                         size="sm"
+                        className="px-2 text-[12px]"
                         onClick={() => {
                           void api.openSessionFolder(session.id);
                         }}
                       >
-                        Open folder
+                        Folder
                       </Button>
                       <Button
                         variant="ghost"
                         size="sm"
+                        className="px-2 text-[12px]"
                         onClick={() => setPendingDelete(session)}
                       >
                         Delete

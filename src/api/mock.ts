@@ -444,9 +444,26 @@ function renderMockFrameBytes(tick: number, live: boolean): Promise<Uint8Array> 
     ctx.ellipse(cx, cy + 96, 86, 56, 0, Math.PI, 0);
     ctx.fill();
 
-    ctx.fillStyle = "#8B96A5";
-    ctx.font = "500 14px Inter, sans-serif";
-    ctx.fillText(live ? "Mock camera — live take" : "Mock camera preview", 68, 68);
+    ctx.strokeStyle = live ? "#F2555A" : "#3A4555";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(64, 52);
+    ctx.lineTo(84, 52);
+    ctx.moveTo(64, 52);
+    ctx.lineTo(64, 72);
+    ctx.moveTo(576, 52);
+    ctx.lineTo(556, 52);
+    ctx.moveTo(576, 52);
+    ctx.lineTo(576, 72);
+    ctx.moveTo(64, 308);
+    ctx.lineTo(84, 308);
+    ctx.moveTo(64, 308);
+    ctx.lineTo(64, 288);
+    ctx.moveTo(576, 308);
+    ctx.lineTo(556, 308);
+    ctx.moveTo(576, 308);
+    ctx.lineTo(576, 288);
+    ctx.stroke();
   }
   return new Promise((resolve) => {
     canvas.toBlob(

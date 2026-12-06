@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
     "tauri": "tauri",
-    "fetch-sidecars": "powershell -ExecutionPolicy Bypass -File scripts/fetch-sidecars.ps1"
+    "fetch-sidecars": "powershell -ExecutionPolicy Bypass -File scripts/fetch-sidecars.ps1",
+    "build:installer": "powershell -ExecutionPolicy Bypass -File scripts/build-installer.ps1"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.1",
