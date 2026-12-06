@@ -63,3 +63,23 @@
 ### How to Run
 - Browser mock mode: `npm run dev:mock`
 - Desktop dev mode: `powershell -ExecutionPolicy Bypass -File scripts/fetch-sidecars.ps1` then `npm run tauri dev`
+
+---
+
+## Phase 2 — Native Capture and Session Flow
+
+### Gate Checklist
+- [x] DirectShow device discovery (`ffmpeg -list_devices true -f dshow -i dummy`) verified on target hardware (`Integrated Camera`, `Microphone Array (Realtek(R) Audio)`, `Headset (realme Buds Air8)`)
+- [x] Startup encoder probe verified on RTX 2050 (`h264_nvenc` succeeds; `libx264` fallback wired)
+- [x] Preview mode: single-owner `CaptureManager`, MJPEG SOI/EOI splitter across chunk boundaries (unit tested), binary Tauri v2 `Channel` to `<canvas>`, horizontally mirrored in UI only
+- [x] `cpal` WASAPI shared-mode mic level meter (~20 Hz RMS -> dBFS) with case-insensitive device matching and default-mic fallback notice
+- [x] Recording mode: dual-output ffmpeg (`recording.mp4` fragmented MP4 with `-g 30 -frag_duration 1000000 -movflags +frag_keyframe+empty_moov+default_base_moof` + live MJPEG preview), `-audio_buffer_size 50`, `-progress pipe:2` (`t0` on first `out_time_us > 0`), graceful stop via `"q\n"` (10 s timeout), 10:00 cap + 9:00 warning, disconnect detection
+- [x] Real hardware capture test passed: 7 s webcam+mic NVENC recording produced 2.1 MB MP4 + 571 KB MJPEG + 183 KB 16 kHz mono WAV; mid-take hard-kill test produced 1.57 MB playable fragmented MP4 (`decodeExit=0`)
+- [x] Hotkey marks (`I`/`C`) computed from `out_time_us + offset` with `marks_invalid` validation (unit tested)
+- [x] Post-stop saving pipeline (duration probe, 16 kHz mono WAV extraction, 2,000-pair waveform `peaks.json`, DB insert with `previous_focus` carry-over, job enqueue)
+- [x] Zero browser capture APIs (`getUserMedia`, `MediaRecorder`, `enumerateDevices`) anywhere in `src/`
+- [x] Rust tests: 12/12 passed; `cargo clippy --all-targets -- -D warnings`: clean
+
+### Needs Manual Check (Phase 2)
+- Record a full 5:00 take on the laptop, clap visibly while pressing `I` and `C`, and verify A/V sync and mark accuracy within ±200 ms.
+- Unplug/disable the webcam mid-take to verify the disconnect banner and partial take continuation to Review.

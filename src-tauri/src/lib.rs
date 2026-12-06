@@ -1,3 +1,4 @@
+pub mod capture;
 pub mod commands;
 pub mod config_files;
 pub mod db;
@@ -8,9 +9,11 @@ use std::sync::Mutex;
 
 use tauri::Manager;
 
+use crate::capture::CaptureManager;
 use crate::commands::AppState;
 use crate::config_files::ensure_data_dirs;
 use crate::db::open_database;
+use crate::settings::{apply_settings_patch, load_settings, SettingsPatch};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -28,11 +31,34 @@ pub fn run() {
             let db_path = dirs.root.join("speakmirror.db");
             let conn = open_database(&db_path)
                 .map_err(|e| std::io::Error::other(e.to_string()))?;
+            let capture = CaptureManager::new();
+
+            if let Ok(settings) = load_settings(&conn) {
+                if settings.encoder.is_none() {
+                    if let Ok(probed) = capture.probe_encoder() {
+                        let _ = apply_settings_patch(
+                            &conn,
+                            SettingsPatch {
+                                encoder: Some(Some(probed)),
+                                ..Default::default()
+                            },
+                        );
+                    }
+                }
+            }
+
             app.manage(AppState {
                 db: Mutex::new(conn),
                 dirs,
+                capture,
             });
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Destroyed = event {
+                let state = window.state::<AppState>();
+                state.capture.shutdown_all();
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,

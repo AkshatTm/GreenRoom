@@ -6,14 +6,15 @@ use std::sync::Mutex;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
-use tauri::State;
+use tauri::{AppHandle, State};
 
+use crate::capture::CaptureManager;
 use crate::config_files::{load_configs, AppConfigs, DataDirs};
 use crate::db::{
-    delete_session_row, get_reviews, get_session_row, latest_job_for_session, latest_next_focus,
-    list_session_summaries, overall_self_score, save_focus_check as db_save_focus_check,
-    save_review_pass, set_next_focus as db_set_next_focus, JobInfo, ReviewRecord,
-    SessionSummaryRow,
+    delete_session_row, enqueue_job, get_reviews, get_session_row, insert_session,
+    latest_job_for_session, latest_next_focus, list_session_summaries, overall_self_score,
+    save_focus_check as db_save_focus_check, save_review_pass, set_next_focus as db_set_next_focus,
+    JobInfo, NewSessionInput, ReviewRecord, SessionSummaryRow,
 };
 use crate::error::{AppError, AppResult};
 use crate::settings::{apply_settings_patch, load_settings, AppSettings, SettingsPatch};
@@ -21,6 +22,7 @@ use crate::settings::{apply_settings_patch, load_settings, AppSettings, Settings
 pub struct AppState {
     pub db: Mutex<Connection>,
     pub dirs: DataDirs,
+    pub capture: CaptureManager,
 }
 
 impl AppState {
@@ -268,59 +270,117 @@ pub fn save_settings(state: State<'_, AppState>, patch: SettingsPatch) -> AppRes
 }
 
 #[tauri::command]
-pub fn list_devices() -> AppResult<DevicesResponse> {
-    Ok(DevicesResponse {
-        cameras: Vec::new(),
-        mics: Vec::new(),
-        mic_meter_fallback: false,
-        camera_fallback_notice: None,
-        mic_fallback_notice: None,
-    })
+pub fn list_devices(state: State<'_, AppState>) -> AppResult<DevicesResponse> {
+    let settings = {
+        let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
+        load_settings(&conn)?
+    };
+    state.capture.list_devices(&settings)
 }
 
 #[tauri::command]
 pub fn reprobe_encoder(state: State<'_, AppState>) -> AppResult<String> {
+    let encoder = state.capture.probe_encoder()?;
     let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-    let settings = load_settings(&conn)?;
-    Ok(settings.encoder.unwrap_or_else(|| "libx264".to_string()))
+    let _ = apply_settings_patch(
+        &conn,
+        SettingsPatch {
+            encoder: Some(Some(encoder.clone())),
+            ..Default::default()
+        },
+    )?;
+    Ok(encoder)
 }
 
 #[tauri::command]
-pub fn start_preview(_on_frame: Channel<tauri::ipc::InvokeResponseBody>) -> AppResult<()> {
-    Err(AppError::capture("Capture is implemented in Phase 2"))
+pub fn start_preview(
+    state: State<'_, AppState>,
+    on_frame: Channel<tauri::ipc::InvokeResponseBody>,
+) -> AppResult<()> {
+    let settings = {
+        let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
+        load_settings(&conn)?
+    };
+    state.capture.start_preview(&settings, on_frame)
 }
 
 #[tauri::command]
-pub fn stop_preview() -> AppResult<()> {
-    Ok(())
+pub fn stop_preview(state: State<'_, AppState>) -> AppResult<()> {
+    state.capture.stop_preview()
 }
 
 #[tauri::command]
-pub fn start_mic_meter(_on_level: Channel<MicLevelSample>) -> AppResult<()> {
-    Err(AppError::capture("Mic meter is implemented in Phase 2"))
+pub fn start_mic_meter(
+    state: State<'_, AppState>,
+    on_level: Channel<MicLevelSample>,
+) -> AppResult<()> {
+    let settings = {
+        let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
+        load_settings(&conn)?
+    };
+    state.capture.start_mic_meter(&settings, on_level)
 }
 
 #[tauri::command]
-pub fn stop_mic_meter() -> AppResult<()> {
-    Ok(())
+pub fn stop_mic_meter(state: State<'_, AppState>) -> AppResult<()> {
+    state.capture.stop_mic_meter()
 }
 
 #[tauri::command]
-pub fn start_recording(_on_frame: Channel<tauri::ipc::InvokeResponseBody>) -> AppResult<()> {
-    Err(AppError::capture("Recording is implemented in Phase 2"))
+pub fn start_recording(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    on_frame: Channel<tauri::ipc::InvokeResponseBody>,
+) -> AppResult<()> {
+    let configs = state.load_configs()?;
+    let settings = {
+        let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
+        load_settings(&conn)?
+    };
+    state.capture.start_recording(
+        app,
+        &state.dirs.sessions,
+        &settings,
+        configs.thresholds.max_recording_seconds,
+        on_frame,
+    )
 }
 
 #[tauri::command]
-pub fn mark_hotkey(_kind: String) -> AppResult<i64> {
-    Err(AppError::capture("No active recording"))
+pub fn mark_hotkey(state: State<'_, AppState>, kind: String) -> AppResult<i64> {
+    state.capture.mark_hotkey(&kind)
 }
 
 #[tauri::command]
 pub fn stop_recording(
-    _input: RecordingStopInput,
-    _on_stage: Channel<SavingStageEvent>,
+    state: State<'_, AppState>,
+    input: RecordingStopInput,
+    on_stage: Channel<SavingStageEvent>,
 ) -> AppResult<String> {
-    Err(AppError::capture("Recording is implemented in Phase 2"))
+    let finished = state.capture.stop_recording(on_stage)?;
+    let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
+    let row = insert_session(
+        &conn,
+        NewSessionInput {
+            id: Some(finished.session_id),
+            local_date: None,
+            topic: input.topic,
+            topic_category: input.topic_category,
+            research_seconds: input.research_seconds,
+            target_seconds: input.target_seconds,
+            research_notes: input.research_notes,
+            recording_file: finished.recording_file,
+            recording_duration_ms: finished.duration_ms,
+            intro_mark_ms: finished.intro_mark_ms,
+            conclusion_mark_ms: finished.conclusion_mark_ms,
+            marks_invalid: finished.marks_invalid,
+            camera_name: finished.camera_name,
+            mic_name: finished.mic_name,
+            encoder: finished.encoder,
+        },
+    )?;
+    enqueue_job(&conn, &row.id)?;
+    Ok(row.id)
 }
 
 #[tauri::command]
