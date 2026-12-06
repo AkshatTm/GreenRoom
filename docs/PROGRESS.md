@@ -1,8 +1,8 @@
 # SpeakMirror v2 — Progress Log
 
 ## Current State
-- **Active Phase**: Phase 6 complete — all 6 phases passed; publishing GitHub Release `v2.0.0`
-- **Next Step**: Tag `v2.0.0`, publish GitHub Release with `SpeakMirror_2.0.0_x64-setup.exe` and `SHA256SUMS.txt`
+- **Active Phase**: All 6 phases complete — Release `v2.0.0` published
+- **Release URL**: https://github.com/AkshatTm/SpeakMirror/releases/tag/v2.0.0
 
 ---
 
@@ -145,7 +145,7 @@
   - `dist/release/SpeakMirror_2.0.0_x64-setup.exe` (`46,138,088` bytes, compressed from `169.1 MB`)
   - SHA-256: `60259dfbfd1faf125a0f28f387e5e458b4882018a9d1debade2419c8c8da1157`
   - `dist/release/SHA256SUMS.txt` generated alongside
-- [ ] Tag `v2.0.0` and publish GitHub Release with installer + `SHA256SUMS.txt`
+- [x] Tagged `v2.0.0` and published GitHub Release: https://github.com/AkshatTm/SpeakMirror/releases/tag/v2.0.0 (`SpeakMirror_2.0.0_x64-setup.exe` + `SHA256SUMS.txt`)
 
 ---
 
