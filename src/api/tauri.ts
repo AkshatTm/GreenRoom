@@ -12,6 +12,7 @@ import type {
   JobUpdateEvent,
   MicLevelSample,
   MigrationStatus,
+  PackExportResult,
   ProgressData,
   RecordingStartedEvent,
   RecordingStopInput,
@@ -101,6 +102,8 @@ export const tauriApi: GreenRoomApi = {
   retryProcessing: (id: string) => invoke<void>("retry_processing", { id }),
   buildReport: (id: string) => invoke<string>("build_report", { id }),
   saveReportAs: (id: string) => invoke<string | null>("save_report_as", { id }),
+  saveEvaluatorPack: (id: string) =>
+    invoke<PackExportResult | null>("save_evaluator_pack", { id }),
   copyReport: (id: string) => invoke<void>("copy_report", { id }),
   getProgress: () => invoke<ProgressData>("get_progress"),
   deleteSession: (id: string) => invoke<void>("delete_session", { id }),

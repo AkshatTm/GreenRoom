@@ -9,14 +9,17 @@ use tokio::sync::Notify;
 
 use crate::asr::AsrManager;
 use crate::commands::AppState;
+use crate::config_files::AppConfigs;
 use crate::db::{
-    get_session_row, mark_session_error, mark_session_processed, mark_session_processing,
+    get_reviews, get_session_row, mark_session_error, mark_session_processed,
+    mark_session_processing,
 };
 use crate::error::{AppError, AppResult};
 use crate::metrics::{
     build_transcript_segments, compute_metrics, MetricsInput, SessionMetrics, TranscriptSegment,
     WordTiming,
 };
+use crate::scoring::{compute_manual_pillar_pct, compute_scores, ComputedScores, ManualPillarPct};
 use crate::settings::load_settings;
 
 #[derive(Debug, Clone, Serialize)]
@@ -39,6 +42,8 @@ pub struct StoredTranscript {
 #[serde(rename_all = "camelCase")]
 pub struct SessionResults {
     pub metrics: SessionMetrics,
+    pub computed: Option<ComputedScores>,
+    pub manual_pct: Option<ManualPillarPct>,
     pub words: Vec<WordTiming>,
     pub segments: Vec<TranscriptSegment>,
     pub asr_device: String,
@@ -198,7 +203,10 @@ pub fn load_session_results(
     session_dir: &std::path::Path,
     session_id: &str,
     preferred_device: &str,
+    configs: &AppConfigs,
 ) -> AppResult<SessionResults> {
+    let session = get_session_row(conn, session_id)?;
+    let reviews = get_reviews(conn, session_id)?;
     let (metrics_json, asr_device, asr_model, asr_dtype, asr_seconds, audio_seconds): (
         String,
         String,
@@ -226,6 +234,23 @@ pub fn load_session_results(
         .ok_or_else(|| AppError::new("not_ready", "Transcription not finished yet"))?;
 
     let metrics: SessionMetrics = serde_json::from_str(&metrics_json)?;
+    let computed = if session.scheme_version >= 1 {
+        Some(metrics.computed.clone().unwrap_or_else(|| {
+            compute_scores(
+                &metrics,
+                session.marks_invalid,
+                &configs.scoring,
+                &configs.thresholds,
+            )
+        }))
+    } else {
+        None
+    };
+    let manual_pct = if session.scheme_version >= 1 {
+        compute_manual_pillar_pct(&reviews, &configs.checklists)
+    } else {
+        None
+    };
     let transcript: StoredTranscript =
         serde_json::from_str(&fs::read_to_string(session_dir.join("transcript.json"))?)
             .unwrap_or(StoredTranscript {
@@ -236,6 +261,8 @@ pub fn load_session_results(
 
     Ok(SessionResults {
         metrics,
+        computed,
+        manual_pct,
         words: transcript.words,
         segments: transcript.segments,
         asr_device,
@@ -361,7 +388,7 @@ fn process_single_job(app: &AppHandle, job_id: i64, session_id: &str) {
         let _ = fs::write(session_dir.join("transcript.json"), json);
     }
 
-    let computed = compute_metrics(&MetricsInput {
+    let mut computed = compute_metrics(&MetricsInput {
         words: &output.words,
         recording_duration_s: audio_seconds,
         intro_mark_ms: session_row.intro_mark_ms,
@@ -372,6 +399,14 @@ fn process_single_job(app: &AppHandle, job_id: i64, session_id: &str) {
         fillers_sound: &configs.fillers_sound,
         fillers_candidate: &configs.fillers_candidate,
     });
+    if session_row.scheme_version >= 1 {
+        computed.computed = Some(compute_scores(
+            &computed,
+            session_row.marks_invalid,
+            &configs.scoring,
+            &configs.thresholds,
+        ));
+    }
 
     let rtf = if audio_seconds > 0.0 {
         output.seconds / audio_seconds

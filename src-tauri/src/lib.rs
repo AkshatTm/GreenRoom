@@ -7,8 +7,10 @@ pub mod error;
 pub mod jobs;
 pub mod metrics;
 pub mod migration;
+pub mod pack;
 pub mod progress;
 pub mod report;
+pub mod scoring;
 pub mod settings;
 pub mod topics;
 
@@ -237,6 +239,7 @@ pub fn run() {
             commands::retry_processing,
             commands::build_report,
             commands::save_report_as,
+            commands::save_evaluator_pack,
             commands::copy_report,
             commands::get_progress,
             commands::delete_session,

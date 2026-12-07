@@ -1,0 +1,277 @@
+---
+source: tests/report_snapshot.rs
+expression: md
+---
+# Green Room Session Report — 2026-12-06 — Session #12
+
+## Setup
+- Mode: Solo speech
+- Topic: Data privacy vs. convenience: what are we really trading?
+- Topic ID: t020 | Category: Technology | Source: Bank
+- Topic bank: cycle 1, 12/150 done | Skips used: 1
+- Research: 3:00 | Target: 5:00 | Actual speaking: 5:04
+- Overtime: 0:04 | Undertime: 0:00
+- Marking scheme: v1 | App: 3.0.0
+- Transcribed on: cuda (turbo) in 24.6s
+
+## Technique plan
+- Plan line: Plan: KWA → SPELT + VAP → PEEP | Stance: Default privacy should never cost extra.
+- Planned techniques: KWA, SPELT, VAP, PEEP
+- Stance: Default privacy should never cost extra.
+- Recommended for Technology: Opening KWA · Body SPELT, then VAP · Points PEEP
+- Category note: Always cover the Legal/ethical lens for AI, privacy and platform topics
+
+## Research notes
+Plan: KWA → SPELT + VAP → PEEP | Stance: Default privacy should never cost extra.
+Browser defaults and legal lens.
+
+## Self-review (0 Missing · 1 Partly · 2 Strong)
+
+### 🎧 Pass 1 — Audio only (pass score 91/100)
+| ID | Pillar | Item | Rating |
+|---|---|---|---|
+| A1 | Queen | Comfortable pace | Strong (2) |
+| A2 | Queen | Pace variation | Partly (1) |
+| A3 | Queen | Volume and projection | Strong (2) |
+| A4 | Queen | Vocal variety | Strong (2) |
+| A5 | Queen | Emphasis on key words | Strong (2) |
+| A6 | Queen | Purposeful pauses | Missing (0) |
+| A7 | Queen | No filler sounds | Strong (2) |
+| A8 | Queen | No crutch words | Strong (2) |
+| A9 | Queen | Clean sentences | Strong (2) |
+| A10 | Queen | Clear articulation | Strong (2) |
+| A11 | Queen | Confident sentence endings | Strong (2) |
+| A12 | Queen | Conviction and emotion | Strong (2) |
+| A13 | Queen | Breath control | Strong (2) |
+| A14 | Princess | Talking to the listener | Strong (2) |
+| A15 | Princess | Hooks and questions | Strong (2) |
+| A16 | Princess | Respect for other views | Strong (2) |
+| A17 | Princess | Relatable examples | Strong (2) |
+
+Red flags: RF-A2 Opened with 'So, my topic is…' or a filler
+- Queen notes: [0:42] Pace steadied after opening.
+- Princess notes: none
+
+### 🎥 Pass 2 — Video only (pass score 96/100)
+| ID | Pillar | Item | Rating |
+|---|---|---|---|
+| B1 | Prince | Grounded posture | Strong (2) |
+| B2 | Prince | Still base | Strong (2) |
+| B3 | Prince | Gestures used | Strong (2) |
+| B4 | Prince | Purposeful gestures | Strong (2) |
+| B5 | Prince | Controlled, open gestures | Strong (2) |
+| B6 | Prince | Eye contact with the audience | Partly (1) |
+| B7 | Prince | Eye contact at key moments | Strong (2) |
+| B8 | Prince | Expressive face | Strong (2) |
+| B9 | Prince | Genuine smile | Strong (2) |
+| B10 | Prince | No nervous habits | Strong (2) |
+| B11 | Prince | Steady head | Strong (2) |
+| B12 | Prince | Composed start and finish | Strong (2) |
+| B13 | Prince | Relaxed body | Strong (2) |
+| B14 | Princess | Open, inviting presence | Strong (2) |
+
+Red flags: none
+- Prince notes: [2:10] Hands stayed in frame.
+- Princess notes: none
+
+### 🎬 Pass 3 — Both (pass score 91/100)
+| ID | Pillar | Item | Rating |
+|---|---|---|---|
+| C1 | Queen | Voice and face agree | Strong (2) |
+| C2 | Prince | Gestures land on the words | Strong (2) |
+| C3 | Prince | Still during pauses | Strong (2) |
+| C4 | Princess | Opening impact | Missing (0) |
+| C5 | Princess | Closing impact | Strong (2) |
+| C6 | Queen | Sustained energy | Strong (2) |
+| C7 | Queen | Recovery from slips | Strong (2) |
+| C8 | Prince | Confident presence | Strong (2) |
+| C9 | Princess | Listener would stay | Strong (2) |
+| C10 | Princess | Audience feels heard | Strong (2) |
+| C11 | Princess | Poise on sensitive points | Strong (2) |
+
+Red flags: none
+Automatic: RF-C4 no, RF-C5 no
+- Queen notes: none
+- Prince notes: none
+- Princess notes: none
+- General notes: Clear signposting.
+
+## Manual pillar summary
+| Pillar | Items | Raw | Manual % |
+|---|---|---|---|
+| 👸 Queen — Delivery | 16 | 29/32 | 90.6% |
+| 🤴 Prince — Body language | 16 | 31/32 | 96.9% |
+| 👧 Princess — Audience engagement | 10 | 18/20 | 90.0% |
+
+Lowest-rated items: A6 Purposeful pauses, C4 Opening impact
+
+## Measured metrics (computed by code)
+- Words per minute: 142.1 | by minute: 148.0, 141.5, 139.2, 140.0, 141.8
+- um/uh: 8 (1.6/min)
+- Candidate fillers (raw, before AI correction): 9 (1.8/min) — like 4, so 3, you know 2
+- Repeats: 3 | False starts: 1 | Combined: 0.8/min
+- Long pauses (>2s): 1 | Longest: 2.8s at 1:14 | Over 3s: 0
+- Long pause times: 1:14 (2.8s)
+- Start delay: 0:01
+- Sections: intro 0:41, body 3:35, conclusion 0:48
+
+## Computed scores (Marking Scheme Levels 8 and 9.1)
+| Measure | Value | Band (0–4) |
+|---|---|---|
+| Pace (WPM) | 142 | 4 |
+| um/uh per min | 1.6 | 3 |
+| Repeats + false starts per min | 0.8 | 3 |
+| Long pauses | 1 | 4 |
+| Crutch words per min | 1.8 raw | AI corrects |
+
+Timekeeper: 5/5 (duration 3/3, intro 1/1, conclusion 1/1)
+
+## Trend (last 7 processed sessions, oldest → newest)
+| Metric | Trend |
+|---|---|
+| um/uh per min | 4.2 → 1.6 |
+| Candidate fillers per min (raw) | 5.0 → 1.8 |
+| Repeats + false starts per min | 1.6 → 0.8 |
+| WPM | 154.0 → 142.1 |
+| Long pauses | 3 → 1 |
+| Queen manual % | 90.6% |
+| Prince manual % | 96.9% |
+| Princess manual % | 90.0% |
+| Timekeeper | 5/5 |
+
+## Yesterday's focus
+- Focus: Pause silently for one beat instead of saying um.
+- Target items: A6, A7
+- Worked on it: partly — Held two silent pauses at transitions.
+
+## Transcript (verbatim, timestamps every sentence)
+[0:01] So [UM] today I want to discuss data privacy.
+[0:06] Default privacy should never cost extra.
+
+## Data for evaluator
+```json
+{
+  "app_version": "3.0.0",
+  "bands": {
+    "long_pauses": 4,
+    "pace": 4,
+    "repeats_false_starts": 3,
+    "um_uh": 3
+  },
+  "category": "Technology",
+  "date": "2026-12-06",
+  "items": {
+    "manual": {
+      "A1": 2,
+      "A10": 2,
+      "A11": 2,
+      "A12": 2,
+      "A13": 2,
+      "A14": 2,
+      "A15": 2,
+      "A16": 2,
+      "A17": 2,
+      "A2": 1,
+      "A3": 2,
+      "A4": 2,
+      "A5": 2,
+      "A6": 0,
+      "A7": 2,
+      "A8": 2,
+      "A9": 2,
+      "B1": 2,
+      "B10": 2,
+      "B11": 2,
+      "B12": 2,
+      "B13": 2,
+      "B14": 2,
+      "B2": 2,
+      "B3": 2,
+      "B4": 2,
+      "B5": 2,
+      "B6": 1,
+      "B7": 2,
+      "B8": 2,
+      "B9": 2,
+      "C1": 2,
+      "C10": 2,
+      "C11": 2,
+      "C2": 2,
+      "C3": 2,
+      "C4": 0,
+      "C5": 2,
+      "C6": 2,
+      "C7": 2,
+      "C8": 2,
+      "C9": 2
+    }
+  },
+  "manual_pct": {
+    "prince": 96.9,
+    "princess": 90.0,
+    "queen": 90.6
+  },
+  "metrics": {
+    "candidate_crutch_per_min_raw": 1.8,
+    "conclusion_seconds": 48.0,
+    "intro_seconds": 41.0,
+    "long_pauses": 1,
+    "marks_invalid": false,
+    "pauses_over_3s": 0,
+    "real_crutch_per_min": null,
+    "repeats_false_starts_per_min": 0.8,
+    "speaking_seconds": 304.0,
+    "um_uh_per_min": 1.6,
+    "wpm": 142.1
+  },
+  "pass_scores": {
+    "audio": 91,
+    "both": 91,
+    "video": 96
+  },
+  "previous_focus": {
+    "done": "partly",
+    "item_ids": [
+      "A6",
+      "A7"
+    ],
+    "note": "Held two silent pauses at transitions.",
+    "text": "Pause silently for one beat instead of saying um."
+  },
+  "red_flags": [
+    "RF-A2"
+  ],
+  "repeat_of_session_number": null,
+  "research_seconds": 180,
+  "schema_version": 1,
+  "scheme_version": 1,
+  "session_number": 12,
+  "target_seconds": 300,
+  "technique": {
+    "plan_line": "Plan: KWA → SPELT + VAP → PEEP | Stance: Default privacy should never cost extra.",
+    "planned": [
+      "KWA",
+      "SPELT",
+      "VAP",
+      "PEEP"
+    ],
+    "recommended": {
+      "body_primary": "SPELT",
+      "body_secondary": "VAP",
+      "opening": "KWA",
+      "points": "PEEP"
+    },
+    "stance": "Default privacy should never cost extra."
+  },
+  "timekeeper": {
+    "conclusion": 1,
+    "duration": 3,
+    "intro": 1,
+    "total": 5
+  },
+  "topic": "Data privacy vs. convenience: what are we really trading?",
+  "topic_cycle": 1,
+  "topic_id": "t020",
+  "topic_source": "bank"
+}
+```

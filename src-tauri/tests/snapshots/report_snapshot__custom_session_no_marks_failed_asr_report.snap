@@ -1,0 +1,265 @@
+---
+source: tests/report_snapshot.rs
+expression: md
+---
+# Green Room Session Report — 2026-12-07 — Session #13
+
+## Setup
+- Mode: Solo speech
+- Topic: Why writing clarifies thinking
+- Topic ID: n/a | Category: Abstract | Source: Custom
+- Topic bank: cycle 1, 12/150 done | Skips used: 0
+- Research: 1:00 | Target: 5:00 | Actual speaking: n/a
+- Overtime: n/a | Undertime: n/a
+- Marking scheme: v1 | App: 3.0.0
+- Transcribed on: n/a (n/a) in n/as
+
+## Technique plan
+- Plan line: n/a
+- Planned techniques: n/a
+- Stance: n/a
+- Recommended for Abstract: Opening KWA (literal + symbolic meanings) · Body POPBEANS, then SCAMPER · Points PEEP
+- Category note: Pick one central interpretation and connect every lens back to it
+
+## Research notes
+n/a
+
+## Self-review (0 Missing · 1 Partly · 2 Strong)
+
+### 🎧 Pass 1 — Audio only (pass score 50/100)
+| ID | Pillar | Item | Rating |
+|---|---|---|---|
+| A1 | Queen | Comfortable pace | Partly (1) |
+| A2 | Queen | Pace variation | Partly (1) |
+| A3 | Queen | Volume and projection | Partly (1) |
+| A4 | Queen | Vocal variety | Partly (1) |
+| A5 | Queen | Emphasis on key words | Partly (1) |
+| A6 | Queen | Purposeful pauses | Partly (1) |
+| A7 | Queen | No filler sounds | Partly (1) |
+| A8 | Queen | No crutch words | Partly (1) |
+| A9 | Queen | Clean sentences | Partly (1) |
+| A10 | Queen | Clear articulation | Partly (1) |
+| A11 | Queen | Confident sentence endings | Partly (1) |
+| A12 | Queen | Conviction and emotion | Partly (1) |
+| A13 | Queen | Breath control | Partly (1) |
+| A14 | Princess | Talking to the listener | Partly (1) |
+| A15 | Princess | Hooks and questions | Partly (1) |
+| A16 | Princess | Respect for other views | Partly (1) |
+| A17 | Princess | Relatable examples | Partly (1) |
+
+Red flags: none
+- Queen notes: none
+- Princess notes: none
+
+### 🎥 Pass 2 — Video only (pass score 50/100)
+| ID | Pillar | Item | Rating |
+|---|---|---|---|
+| B1 | Prince | Grounded posture | Partly (1) |
+| B2 | Prince | Still base | Partly (1) |
+| B3 | Prince | Gestures used | Partly (1) |
+| B4 | Prince | Purposeful gestures | Partly (1) |
+| B5 | Prince | Controlled, open gestures | Partly (1) |
+| B6 | Prince | Eye contact with the audience | Partly (1) |
+| B7 | Prince | Eye contact at key moments | Partly (1) |
+| B8 | Prince | Expressive face | Partly (1) |
+| B9 | Prince | Genuine smile | Partly (1) |
+| B10 | Prince | No nervous habits | Partly (1) |
+| B11 | Prince | Steady head | Partly (1) |
+| B12 | Prince | Composed start and finish | Partly (1) |
+| B13 | Prince | Relaxed body | Partly (1) |
+| B14 | Princess | Open, inviting presence | Partly (1) |
+
+Red flags: none
+- Prince notes: none
+- Princess notes: none
+
+### 🎬 Pass 3 — Both (pass score 50/100)
+| ID | Pillar | Item | Rating |
+|---|---|---|---|
+| C1 | Queen | Voice and face agree | Partly (1) |
+| C2 | Prince | Gestures land on the words | Partly (1) |
+| C3 | Prince | Still during pauses | Partly (1) |
+| C4 | Princess | Opening impact | Partly (1) |
+| C5 | Princess | Closing impact | Partly (1) |
+| C6 | Queen | Sustained energy | Partly (1) |
+| C7 | Queen | Recovery from slips | Partly (1) |
+| C8 | Prince | Confident presence | Partly (1) |
+| C9 | Princess | Listener would stay | Partly (1) |
+| C10 | Princess | Audience feels heard | Partly (1) |
+| C11 | Princess | Poise on sensitive points | Partly (1) |
+
+Red flags: none
+Automatic: n/a
+- Queen notes: none
+- Prince notes: none
+- Princess notes: none
+- General notes: none
+
+## Manual pillar summary
+| Pillar | Items | Raw | Manual % |
+|---|---|---|---|
+| 👸 Queen — Delivery | 16 | 16/32 | 50.0% |
+| 🤴 Prince — Body language | 16 | 16/32 | 50.0% |
+| 👧 Princess — Audience engagement | 10 | 10/20 | 50.0% |
+
+Lowest-rated items: A1 Comfortable pace, A2 Pace variation, A3 Volume and projection, A4 Vocal variety, A5 Emphasis on key words
+
+## Measured metrics (computed by code)
+- Words per minute: n/a | by minute: n/a
+- um/uh: n/a (n/a/min)
+- Candidate fillers (raw, before AI correction): n/a (n/a/min) — n/a
+- Repeats: n/a | False starts: n/a | Combined: n/a/min
+- Long pauses (>2s): n/a | Longest: n/as at n/a | Over 3s: n/a
+- Long pause times: n/a
+- Start delay: n/a
+- Sections: intro n/a, body n/a, conclusion n/a (no marks pressed)
+
+## Computed scores (Marking Scheme Levels 8 and 9.1)
+| Measure | Value | Band (0–4) |
+|---|---|---|
+| Pace (WPM) | n/a | n/a |
+| um/uh per min | n/a | n/a |
+| Repeats + false starts per min | n/a | n/a |
+| Long pauses | n/a | n/a |
+| Crutch words per min | n/a raw | AI corrects |
+
+Timekeeper: n/a/5 (duration n/a/3, intro n/a/1, conclusion n/a/1)
+
+## Trend (last 7 processed sessions, oldest → newest)
+| Metric | Trend |
+|---|---|
+| um/uh per min | n/a |
+| Candidate fillers per min (raw) | n/a |
+| Repeats + false starts per min | n/a |
+| WPM | n/a |
+| Long pauses | n/a |
+| Queen manual % | n/a |
+| Prince manual % | n/a |
+| Princess manual % | n/a |
+| Timekeeper | n/a |
+
+## Yesterday's focus
+- Focus: n/a
+- Target items: n/a
+- Worked on it: skipped — n/a
+
+## Transcript (verbatim, timestamps every sentence)
+n/a
+
+## Data for evaluator
+```json
+{
+  "app_version": "3.0.0",
+  "bands": {
+    "long_pauses": null,
+    "pace": null,
+    "repeats_false_starts": null,
+    "um_uh": null
+  },
+  "category": "Abstract",
+  "date": "2026-12-07",
+  "items": {
+    "manual": {
+      "A1": 1,
+      "A10": 1,
+      "A11": 1,
+      "A12": 1,
+      "A13": 1,
+      "A14": 1,
+      "A15": 1,
+      "A16": 1,
+      "A17": 1,
+      "A2": 1,
+      "A3": 1,
+      "A4": 1,
+      "A5": 1,
+      "A6": 1,
+      "A7": 1,
+      "A8": 1,
+      "A9": 1,
+      "B1": 1,
+      "B10": 1,
+      "B11": 1,
+      "B12": 1,
+      "B13": 1,
+      "B14": 1,
+      "B2": 1,
+      "B3": 1,
+      "B4": 1,
+      "B5": 1,
+      "B6": 1,
+      "B7": 1,
+      "B8": 1,
+      "B9": 1,
+      "C1": 1,
+      "C10": 1,
+      "C11": 1,
+      "C2": 1,
+      "C3": 1,
+      "C4": 1,
+      "C5": 1,
+      "C6": 1,
+      "C7": 1,
+      "C8": 1,
+      "C9": 1
+    }
+  },
+  "manual_pct": {
+    "prince": 50.0,
+    "princess": 50.0,
+    "queen": 50.0
+  },
+  "metrics": {
+    "candidate_crutch_per_min_raw": null,
+    "conclusion_seconds": null,
+    "intro_seconds": null,
+    "long_pauses": null,
+    "marks_invalid": false,
+    "pauses_over_3s": null,
+    "real_crutch_per_min": null,
+    "repeats_false_starts_per_min": null,
+    "speaking_seconds": null,
+    "um_uh_per_min": null,
+    "wpm": null
+  },
+  "pass_scores": {
+    "audio": 50,
+    "both": 50,
+    "video": 50
+  },
+  "previous_focus": {
+    "done": null,
+    "item_ids": null,
+    "note": null,
+    "text": null
+  },
+  "red_flags": [],
+  "repeat_of_session_number": null,
+  "research_seconds": 60,
+  "schema_version": 1,
+  "scheme_version": 1,
+  "session_number": 13,
+  "target_seconds": 300,
+  "technique": {
+    "plan_line": null,
+    "planned": [],
+    "recommended": {
+      "body_primary": "POPBEANS",
+      "body_secondary": "SCAMPER",
+      "opening": "KWA (literal + symbolic meanings)",
+      "points": "PEEP"
+    },
+    "stance": null
+  },
+  "timekeeper": {
+    "conclusion": null,
+    "duration": null,
+    "intro": null,
+    "total": null
+  },
+  "topic": "Why writing clarifies thinking",
+  "topic_cycle": null,
+  "topic_id": null,
+  "topic_source": "custom"
+}
+```

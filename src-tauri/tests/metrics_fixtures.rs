@@ -23,6 +23,11 @@ struct ExpectedMetrics {
     undertime_s: f64,
     wpm_overall: Option<f64>,
     wpm_by_minute: Option<Vec<f64>>,
+    um_uh_per_min: Option<f64>,
+    candidate_total: Option<usize>,
+    candidate_fillers_per_min: Option<f64>,
+    repeats_false_starts_per_min: Option<f64>,
+    pauses_over_3s: Option<usize>,
 }
 
 #[derive(Deserialize)]
@@ -118,6 +123,21 @@ fn run_fixture(raw: &str) {
             assert_close(*a, *e, tag);
         }
     }
+    if let Some(expected_um_uh_rate) = fixture.expected.um_uh_per_min {
+        assert_close(actual.um_uh_per_min, expected_um_uh_rate, tag);
+    }
+    if let Some(expected_cand_total) = fixture.expected.candidate_total {
+        assert_eq!(actual.candidate_total, expected_cand_total, "{tag} candidate_total");
+    }
+    if let Some(expected_cand_rate) = fixture.expected.candidate_fillers_per_min {
+        assert_close(actual.candidate_fillers_per_min, expected_cand_rate, tag);
+    }
+    if let Some(expected_rfs_rate) = fixture.expected.repeats_false_starts_per_min {
+        assert_close(actual.repeats_false_starts_per_min, expected_rfs_rate, tag);
+    }
+    if let Some(expected_pauses_over_3s) = fixture.expected.pauses_over_3s {
+        assert_eq!(actual.pauses_over_3s, expected_pauses_over_3s, "{tag} pauses_over_3s");
+    }
 }
 
 #[test]
@@ -126,4 +146,5 @@ fn verifies_all_metrics_fixtures() {
     run_fixture(include_str!("fixtures/single_word.json"));
     run_fixture(include_str!("fixtures/fillers_and_repeats.json"));
     run_fixture(include_str!("fixtures/invalid_marks.json"));
+    run_fixture(include_str!("fixtures/multiminute_rates.json"));
 }

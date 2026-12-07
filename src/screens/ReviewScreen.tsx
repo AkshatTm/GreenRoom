@@ -48,6 +48,7 @@ export function ReviewScreen() {
   const thresholds = rubric.thresholds;
 
   const [session, setSession] = useState<SessionDetail | null>(null);
+  const [autoFlags, setAutoFlags] = useState<Record<string, boolean | null>>({});
   const [activeTab, setActiveTab] = useState<ActiveTab>("audio");
   const [ratings, setRatings] = useState<Ratings>({});
   const [redFlags, setRedFlags] = useState<string[]>([]);
@@ -139,6 +140,28 @@ export function ReviewScreen() {
     [session],
   );
   const isRevealed = Boolean(session?.transcriptRevealedAt);
+
+  useEffect(() => {
+    if (!id || !isRevealed) {
+      return;
+    }
+    let cancelled = false;
+    void api
+      .getResults(id)
+      .then((res) => {
+        if (cancelled || !res.computed) return;
+        setAutoFlags({
+          "RF-C4": res.computed.auto_flags.rf_c4,
+          "RF-C5": res.computed.auto_flags.rf_c5,
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setAutoFlags({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, isRevealed]);
   const focusTargetSet = useMemo(
     () => new Set(session?.previousFocusItemIds ?? []),
     [session?.previousFocusItemIds],
@@ -643,6 +666,7 @@ export function ReviewScreen() {
                   <RedFlagList
                     flags={activePassDef.red_flags}
                     checked={redFlags}
+                    autoValues={isRevealed ? autoFlags : {}}
                     revealed={isRevealed}
                     disabled={isRevealed}
                     onToggle={toggleRedFlag}

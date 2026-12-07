@@ -13,7 +13,7 @@
     "start_delay_s": 1.5,
     "total_words": 1,
     "wpm_overall": 120.0,
-    "wpm_by_minute": [12.0],
+    "wpm_by_minute": [120.0],
     "um_uh_count": 0,
     "um_uh_per_min": 0.0,
     "candidate_filler_counts": {},

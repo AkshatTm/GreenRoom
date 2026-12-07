@@ -21,6 +21,7 @@ import type {
   JobUpdateEvent,
   MicLevelSample,
   MigrationStatus,
+  PackExportResult,
   ProgressData,
   RecordingStartedEvent,
   RecordingStopInput,
@@ -434,6 +435,25 @@ function buildMockResults(): Map<string, SessionResults> {
     ["mock-session-4", 138.4, 2.8, 4.2, 1],
   ];
   for (const [id, wpm, umMin, candMin, pauses] of presets) {
+    const computed = {
+      no_speech_detected: false,
+      bands: {
+        pace: wpm >= 130 && wpm <= 160 ? 4 : 3,
+        um_uh: umMin <= 1 ? 4 : umMin <= 2 ? 3 : umMin <= 4 ? 2 : umMin <= 6 ? 1 : 0,
+        repeats_false_starts: 3,
+        long_pauses: pauses <= 1 ? 4 : pauses <= 2 ? 3 : 2,
+      },
+      timekeeper: {
+        duration: 3,
+        intro: 1,
+        conclusion: 1,
+        total: 5,
+      },
+      auto_flags: {
+        rf_c4: false,
+        rf_c5: false,
+      },
+    };
     map.set(id, {
       metrics: {
         speaking_duration_s: 298.4,
@@ -444,19 +464,38 @@ function buildMockResults(): Map<string, SessionResults> {
         um_uh_count: Math.round((umMin * 298.4) / 60),
         um_uh_per_min: umMin,
         candidate_filler_counts: { like: 8, so: 6, "you know": 4, basically: 3 },
+        candidate_total: 21,
         candidate_fillers_per_min: candMin,
         repeat_count: 3,
         false_start_count: 2,
+        repeats_false_starts_per_min: 1.0,
         long_pauses: [{ at_s: 6.7, length_s: 2.5 }],
         long_pause_count: pauses,
         longest_pause_s: 2.5,
         longest_pause_at_s: 6.7,
+        pauses_over_3s: 0,
         intro_duration_s: 40.8,
         conclusion_duration_s: 48.0,
         body_duration_s: 209.6,
         overtime_s: id === "mock-session-3" ? 4.0 : 0,
         undertime_s: id === "mock-session-3" ? 0 : 1.6,
+        computed,
       },
+      computed,
+      manualPct:
+        id === "mock-session-1"
+          ? null
+          : {
+              queen: 78.1,
+              prince: 71.9,
+              princess: 85.0,
+              queenRaw: 25,
+              queenMax: 32,
+              princeRaw: 23,
+              princeMax: 32,
+              princessRaw: 17,
+              princessMax: 20,
+            },
       words: sampleWords,
       segments: sampleSegments,
       asrDevice: "cuda",
@@ -846,9 +885,16 @@ export const mockApi: GreenRoomApi = {
       },
     };
     sessions.set(id, detail);
+    const durationS = durationMs / 1000;
+    const computed = {
+      no_speech_detected: false,
+      bands: { pace: 4, um_uh: 2, repeats_false_starts: 2, long_pauses: 4 },
+      timekeeper: { duration: durationS >= 270 && durationS <= 315 ? 3 : 0, intro: 0, conclusion: 0, total: durationS >= 270 && durationS <= 315 ? 3 : 0 },
+      auto_flags: { rf_c4: Math.floor(durationS) < 240, rf_c5: Math.floor(durationS) > 330 },
+    };
     resultsStore.set(id, {
       metrics: {
-        speaking_duration_s: durationMs / 1000,
+        speaking_duration_s: durationS,
         start_delay_s: 1.2,
         total_words: 42,
         wpm_overall: 142.0,
@@ -856,32 +902,38 @@ export const mockApi: GreenRoomApi = {
         um_uh_count: 2,
         um_uh_per_min: 3.1,
         candidate_filler_counts: { like: 1, "you know": 1, basically: 1 },
+        candidate_total: 3,
         candidate_fillers_per_min: 4.5,
         repeat_count: 2,
         false_start_count: 1,
+        repeats_false_starts_per_min: 1.8,
         long_pauses: [{ at_s: 6.7, length_s: 2.5 }],
         long_pause_count: 1,
         longest_pause_s: 2.5,
         longest_pause_at_s: 6.7,
+        pauses_over_3s: 0,
         intro_duration_s:
           !marksInvalid && activeMarks.introMs !== null
             ? Math.max(0, activeMarks.introMs / 1000 - 1.2)
             : null,
         conclusion_duration_s:
           !marksInvalid && activeMarks.conclusionMs !== null
-            ? Math.max(0, durationMs / 1000 - activeMarks.conclusionMs / 1000)
+            ? Math.max(0, durationS - activeMarks.conclusionMs / 1000)
             : null,
-        body_duration_s: durationMs / 1000,
-        overtime_s: Math.max(0, durationMs / 1000 - input.targetSeconds),
-        undertime_s: Math.max(0, input.targetSeconds - durationMs / 1000),
+        body_duration_s: durationS,
+        overtime_s: Math.max(0, durationS - input.targetSeconds),
+        undertime_s: Math.max(0, input.targetSeconds - durationS),
+        computed,
       },
+      computed,
+      manualPct: null,
       words: sampleWords,
       segments: sampleSegments,
       asrDevice: "cuda",
       asrModel: settings.asrModel,
       asrDtype: "float16",
       asrSeconds: 8.4,
-      audioSeconds: durationMs / 1000,
+      audioSeconds: durationS,
       cpuFallbackNotice: false,
     });
 
@@ -1042,6 +1094,30 @@ export const mockApi: GreenRoomApi = {
     const date = session?.localDate ?? "2026-12-07";
     const slug = session?.topicId ?? "custom";
     return `C:\\Users\\Demo\\Documents\\S${num}_${date}_${slug}_report.md`;
+  },
+
+  saveEvaluatorPack: async (id: string): Promise<PackExportResult | null> => {
+    const session = sessions.get(id);
+    if (!session) throw { code: "not_found", message: "Session not found" };
+    if (session.schemeVersion === 0) {
+      throw {
+        code: "invalid_input",
+        message: "Made with the old checklist. Not compatible with Marking Scheme v1.",
+      };
+    }
+    session.status = "exported";
+    const num = String(session.sessionNumber).padStart(3, "0");
+    const slug = session.topicId ?? "custom";
+    const prefix = `S${num}_${session.localDate}_${slug}`;
+    const folder = settings.lastPackFolder ?? "C:\\Users\\Demo\\Documents\\GreenRoomPacks";
+    settings = { ...settings, lastPackFolder: folder };
+    return {
+      folder,
+      reportPath: `${folder}\\${prefix}_report.md`,
+      audioPath: `${folder}\\${prefix}_audio.mp3`,
+      schemePath: settings.includeSchemeInPack ? `${folder}\\MARKING_SCHEME.md` : null,
+      audioFormat: "mp3",
+    };
   },
 
   copyReport: async (id: string) => {

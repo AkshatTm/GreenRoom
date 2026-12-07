@@ -22,6 +22,7 @@ use crate::db::{
 use crate::error::{AppError, AppResult};
 use crate::jobs::{load_session_results, JobQueue, SessionResults};
 use crate::migration::MigrationStatus;
+use crate::pack::{write_evaluator_pack, PackExportResult};
 use crate::progress::load_progress_data;
 use crate::report::{build_and_write_report, copy_text_to_windows_clipboard};
 use crate::settings::{apply_settings_patch, load_settings, AppSettings, SettingsPatch};
@@ -559,6 +560,7 @@ pub fn save_focus_check(
 
 #[tauri::command]
 pub fn get_results(state: State<'_, AppState>, id: String) -> AppResult<SessionResults> {
+    let configs = state.load_configs()?;
     state.with_db(|conn| {
         let row = get_session_row(conn, &id)?;
         if row.transcript_revealed_at.is_none() {
@@ -566,7 +568,7 @@ pub fn get_results(state: State<'_, AppState>, id: String) -> AppResult<SessionR
         }
         let settings = load_settings(conn)?;
         let session_dir = state.session_dir(&id);
-        load_session_results(conn, &session_dir, &id, &settings.asr_device)
+        load_session_results(conn, &session_dir, &id, &settings.asr_device, &configs)
     })
 }
 
@@ -632,6 +634,65 @@ pub async fn save_report_as(app: AppHandle, id: String) -> AppResult<Option<Stri
         std::fs::write(&path_buf, report_md)?;
         state.with_db(|conn| mark_session_exported(conn, &id))?;
         Ok(Some(path_buf.to_string_lossy().to_string()))
+    })
+    .await
+    .map_err(|e| AppError::io(e.to_string()))?
+}
+
+#[tauri::command]
+pub async fn save_evaluator_pack(
+    app: AppHandle,
+    id: String,
+) -> AppResult<Option<PackExportResult>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let configs = state.load_configs()?;
+        let session_dir = state.session_dir(&id);
+        let (session_row, report_md, settings) = state.with_db(|conn| {
+            let row = get_session_row(conn, &id)?;
+            let md = build_and_write_report(conn, &session_dir, &id, &configs)?;
+            let settings = load_settings(conn)?;
+            Ok((row, md, settings))
+        })?;
+
+        let mut dialog = app
+            .dialog()
+            .file()
+            .set_title("Choose folder for Green Room evaluator pack");
+        if let Some(ref last_folder) = settings.last_pack_folder {
+            let p = PathBuf::from(last_folder);
+            if p.is_dir() {
+                dialog = dialog.set_directory(p);
+            }
+        }
+        let Some(chosen) = dialog.blocking_pick_folder() else {
+            return Ok(None);
+        };
+        let dest_dir = chosen
+            .into_path()
+            .map_err(|e| AppError::io(e.to_string()))?;
+
+        let result = write_evaluator_pack(
+            &session_row,
+            &session_dir,
+            &dest_dir,
+            &report_md,
+            settings.include_scheme_in_pack,
+        )?;
+
+        state.with_db(|conn| {
+            mark_session_exported(conn, &id)?;
+            let _ = apply_settings_patch(
+                conn,
+                SettingsPatch {
+                    last_pack_folder: Some(Some(dest_dir.to_string_lossy().to_string())),
+                    ..Default::default()
+                },
+            )?;
+            Ok(())
+        })?;
+
+        Ok(Some(result))
     })
     .await
     .map_err(|e| AppError::io(e.to_string()))?

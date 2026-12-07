@@ -214,6 +214,52 @@ export type LongPause = {
   length_s: number;
 };
 
+export type ComputedBands = {
+  pace: number | null;
+  um_uh: number | null;
+  repeats_false_starts: number | null;
+  long_pauses: number | null;
+};
+
+export type TimekeeperScore = {
+  duration: number;
+  intro: number;
+  conclusion: number;
+  total: number;
+};
+
+export type AutoRedFlags = {
+  rf_c4: boolean;
+  rf_c5: boolean;
+};
+
+export type ComputedScores = {
+  no_speech_detected: boolean;
+  bands: ComputedBands;
+  timekeeper: TimekeeperScore;
+  auto_flags: AutoRedFlags;
+};
+
+export type ManualPillarPct = {
+  queen: number;
+  prince: number;
+  princess: number;
+  queenRaw: number;
+  queenMax: number;
+  princeRaw: number;
+  princeMax: number;
+  princessRaw: number;
+  princessMax: number;
+};
+
+export type PackExportResult = {
+  folder: string;
+  reportPath: string;
+  audioPath: string;
+  schemePath: string | null;
+  audioFormat: string;
+};
+
 export type SessionMetrics = {
   speaking_duration_s: number;
   start_delay_s: number;
@@ -223,22 +269,28 @@ export type SessionMetrics = {
   um_uh_count: number;
   um_uh_per_min: number;
   candidate_filler_counts: Record<string, number>;
+  candidate_total: number;
   candidate_fillers_per_min: number;
   repeat_count: number;
   false_start_count: number;
+  repeats_false_starts_per_min: number;
   long_pauses: LongPause[];
   long_pause_count: number;
   longest_pause_s: number | null;
   longest_pause_at_s: number | null;
+  pauses_over_3s: number;
   intro_duration_s: number | null;
   conclusion_duration_s: number | null;
   body_duration_s: number;
   overtime_s: number;
   undertime_s: number;
+  computed: ComputedScores | null;
 };
 
 export type SessionResults = {
   metrics: SessionMetrics;
+  computed: ComputedScores | null;
+  manualPct: ManualPillarPct | null;
   words: WordTiming[];
   segments: TranscriptSegment[];
   asrDevice: string;
@@ -348,6 +400,7 @@ export type GreenRoomApi = {
   retryProcessing(id: string): Promise<void>;
   buildReport(id: string): Promise<string>;
   saveReportAs(id: string): Promise<string | null>;
+  saveEvaluatorPack(id: string): Promise<PackExportResult | null>;
   copyReport(id: string): Promise<void>;
   getProgress(): Promise<ProgressData>;
   deleteSession(id: string): Promise<void>;

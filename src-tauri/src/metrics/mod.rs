@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, HashSet};
 use serde::{Deserialize, Serialize};
 
 use crate::config_files::ThresholdsConfig;
+use crate::scoring::ComputedScores;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct WordTiming {
@@ -34,18 +35,26 @@ pub struct SessionMetrics {
     pub um_uh_count: usize,
     pub um_uh_per_min: f64,
     pub candidate_filler_counts: BTreeMap<String, usize>,
+    #[serde(default)]
+    pub candidate_total: usize,
     pub candidate_fillers_per_min: f64,
     pub repeat_count: usize,
     pub false_start_count: usize,
+    #[serde(default)]
+    pub repeats_false_starts_per_min: f64,
     pub long_pauses: Vec<LongPause>,
     pub long_pause_count: usize,
     pub longest_pause_s: Option<f64>,
     pub longest_pause_at_s: Option<f64>,
+    #[serde(default)]
+    pub pauses_over_3s: usize,
     pub intro_duration_s: Option<f64>,
     pub conclusion_duration_s: Option<f64>,
     pub body_duration_s: f64,
     pub overtime_s: f64,
     pub undertime_s: f64,
+    #[serde(default)]
+    pub computed: Option<ComputedScores>,
 }
 
 #[derive(Debug, Clone)]
@@ -73,25 +82,39 @@ pub fn norm_token(raw: &str) -> String {
     }
     let trimmed_start = collapsed.trim_start_matches(|c: char| !c.is_alphanumeric() && c != '-');
     let trimmed_end = trimmed_start.trim_end_matches(|c: char| !c.is_alphanumeric() && c != '-');
-    let without_leading_hyphens = if trimmed_end == "-" {
-        "-"
+    if trimmed_end == "-" {
+        "-".to_string()
     } else {
-        trimmed_end.trim_start_matches('-')
-    };
-    without_leading_hyphens.to_string()
+        trimmed_end.trim_start_matches('-').to_string()
+    }
+}
+
+pub fn is_ignored_token(norm: &str) -> bool {
+    !norm.chars().any(|c| c.is_alphanumeric())
 }
 
 pub fn is_false_start(norm: &str) -> bool {
-    if let Some(prefix) = norm.strip_suffix('-') {
-        prefix.chars().any(|c| c.is_alphabetic())
-    } else {
-        false
-    }
+    norm.strip_suffix('-')
+        .is_some_and(|prefix| prefix.chars().any(|c| c.is_alphabetic()))
 }
 
 pub fn compute_metrics(input: &MetricsInput<'_>) -> SessionMetrics {
     let target_s = f64::from(input.target_seconds);
-    if input.words.is_empty() {
+
+    let active_tokens: Vec<(&WordTiming, String)> = input
+        .words
+        .iter()
+        .filter_map(|w| {
+            let n = norm_token(&w.word);
+            if is_ignored_token(&n) {
+                None
+            } else {
+                Some((w, n))
+            }
+        })
+        .collect();
+
+    if active_tokens.is_empty() {
         return SessionMetrics {
             speaking_duration_s: 0.0,
             start_delay_s: 0.0,
@@ -101,23 +124,30 @@ pub fn compute_metrics(input: &MetricsInput<'_>) -> SessionMetrics {
             um_uh_count: 0,
             um_uh_per_min: 0.0,
             candidate_filler_counts: BTreeMap::new(),
+            candidate_total: 0,
             candidate_fillers_per_min: 0.0,
             repeat_count: 0,
             false_start_count: 0,
+            repeats_false_starts_per_min: 0.0,
             long_pauses: Vec::new(),
             long_pause_count: 0,
             longest_pause_s: None,
             longest_pause_at_s: None,
+            pauses_over_3s: 0,
             intro_duration_s: None,
             conclusion_duration_s: None,
             body_duration_s: 0.0,
             overtime_s: 0.0,
             undertime_s: target_s,
+            computed: None,
         };
     }
 
-    let first_start = input.words[0].start.max(0.0);
-    let last_end = input.words[input.words.len() - 1].end.max(first_start);
+    let first_start = active_tokens[0].0.start.max(0.0);
+    let last_end = active_tokens[active_tokens.len() - 1]
+        .0
+        .end
+        .max(first_start);
     let speaking_duration_s = (last_end - first_start).max(0.0);
     let speaking_minutes = speaking_duration_s / 60.0;
     let start_delay_s = first_start;
@@ -126,7 +156,7 @@ pub fn compute_metrics(input: &MetricsInput<'_>) -> SessionMetrics {
         .fillers_sound
         .iter()
         .map(|s| norm_token(s))
-        .filter(|s| !s.is_empty())
+        .filter(|s| !is_ignored_token(s))
         .collect();
 
     let mut candidate_phrases: Vec<(String, Vec<String>)> = input
@@ -136,7 +166,7 @@ pub fn compute_metrics(input: &MetricsInput<'_>) -> SessionMetrics {
             let parts: Vec<String> = raw
                 .split_whitespace()
                 .map(norm_token)
-                .filter(|s| !s.is_empty())
+                .filter(|s| !is_ignored_token(s))
                 .collect();
             if parts.is_empty() {
                 None
@@ -152,15 +182,14 @@ pub fn compute_metrics(input: &MetricsInput<'_>) -> SessionMetrics {
     let mut content_norms: Vec<String> = Vec::new();
     let mut content_starts: Vec<f64> = Vec::new();
 
-    for token in input.words {
-        let norm = norm_token(&token.word);
-        if sound_set.contains(&norm) {
+    for (token, norm) in &active_tokens {
+        if sound_set.contains(norm) {
             um_uh_count += 1;
         } else {
-            if is_false_start(&norm) {
+            if is_false_start(norm) {
                 false_start_count += 1;
             }
-            content_norms.push(norm);
+            content_norms.push(norm.clone());
             content_starts.push(token.start.max(0.0));
         }
     }
@@ -177,47 +206,25 @@ pub fn compute_metrics(input: &MetricsInput<'_>) -> SessionMetrics {
         0.0
     };
 
-    let timeline_end = input.recording_duration_s.max(last_end);
-    let bucket_count = if timeline_end > 0.0 {
-        (timeline_end / 60.0).ceil() as usize
-    } else {
-        0
-    };
-    let mut bucket_counts = vec![0usize; bucket_count];
-    for &start in &content_starts {
-        let idx = ((start / 60.0).floor() as usize).min(bucket_count.saturating_sub(1));
-        if idx < bucket_counts.len() {
-            bucket_counts[idx] += 1;
-        }
-    }
-    let mut wpm_by_minute = Vec::with_capacity(bucket_count);
-    for (idx, count) in bucket_counts.into_iter().enumerate() {
-        let bucket_start = (idx as f64) * 60.0;
-        let bucket_end = ((idx + 1) as f64 * 60.0).min(timeline_end);
-        let bucket_minutes = (bucket_end - bucket_start).max(0.0) / 60.0;
-        let rate = if bucket_minutes > 0.0 {
-            (count as f64) / bucket_minutes
-        } else {
-            0.0
-        };
-        wpm_by_minute.push(rate);
-    }
+    let wpm_by_minute = compute_wpm_by_minute(&content_starts, first_start, last_end);
 
     let mut repeat_count = 0usize;
     for pair in content_norms.windows(2) {
-        if !pair[0].is_empty() && pair[0] == pair[1] {
+        if pair[0] == pair[1] {
             repeat_count += 1;
         }
     }
+
+    let repeats_false_starts_per_min = if speaking_minutes > 0.0 {
+        ((repeat_count + false_start_count) as f64) / speaking_minutes
+    } else {
+        0.0
+    };
 
     let mut candidate_filler_counts: BTreeMap<String, usize> = BTreeMap::new();
     let mut used = vec![false; content_norms.len()];
     let mut idx = 0usize;
     while idx < content_norms.len() {
-        if used[idx] {
-            idx += 1;
-            continue;
-        }
         let mut matched_len = 0usize;
         for (label, parts) in &candidate_phrases {
             let len = parts.len();
@@ -245,13 +252,17 @@ pub fn compute_metrics(input: &MetricsInput<'_>) -> SessionMetrics {
     };
 
     let mut long_pauses = Vec::new();
-    for pair in input.words.windows(2) {
-        let gap = pair[1].start - pair[0].end;
+    let mut pauses_over_3s = 0usize;
+    for pair in active_tokens.windows(2) {
+        let gap = pair[1].0.start - pair[0].0.end;
         if gap > input.thresholds.long_pause_seconds {
             long_pauses.push(LongPause {
-                at_s: pair[0].end,
+                at_s: pair[0].0.end,
                 length_s: gap,
             });
+        }
+        if gap > input.thresholds.pauses_over_seconds {
+            pauses_over_3s += 1;
         }
     }
     let long_pause_count = long_pauses.len();
@@ -291,19 +302,45 @@ pub fn compute_metrics(input: &MetricsInput<'_>) -> SessionMetrics {
         um_uh_count,
         um_uh_per_min,
         candidate_filler_counts,
+        candidate_total,
         candidate_fillers_per_min,
         repeat_count,
         false_start_count,
+        repeats_false_starts_per_min,
         long_pauses,
         long_pause_count,
         longest_pause_s,
         longest_pause_at_s,
+        pauses_over_3s,
         intro_duration_s,
         conclusion_duration_s,
         body_duration_s,
         overtime_s,
         undertime_s,
+        computed: None,
     }
+}
+
+fn compute_wpm_by_minute(content_starts: &[f64], first_start: f64, last_end: f64) -> Vec<f64> {
+    if last_end <= first_start {
+        return Vec::new();
+    }
+    let first_bucket = (first_start / 60.0).floor() as usize;
+    let max_bucket = ((last_end / 60.0).ceil() as usize).max(first_bucket + 1);
+    let mut rates = Vec::new();
+    for bucket_idx in first_bucket..max_bucket {
+        let bucket_start = (bucket_idx as f64) * 60.0;
+        let bucket_end = ((bucket_idx + 1) as f64) * 60.0;
+        let overlap_start = bucket_start.max(first_start);
+        let overlap_end = bucket_end.min(last_end);
+        let overlap_s = overlap_end - overlap_start;
+        let count = content_starts
+            .iter()
+            .filter(|&&s| s >= bucket_start && s < bucket_end)
+            .count();
+        rates.push((count as f64) / (overlap_s / 60.0));
+    }
+    rates
 }
 
 pub fn build_transcript_segments(
@@ -351,11 +388,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn normalizes_tokens_and_detects_false_starts() {
+    fn normalizes_tokens_detects_false_starts_and_ignored_punctuation() {
         assert_eq!(norm_token("  So, "), "so");
         assert_eq!(norm_token("[UM]"), "[um]");
         assert_eq!(norm_token("prod-"), "prod-");
         assert_eq!(norm_token("-"), "-");
+        assert!(is_ignored_token("-"));
+        assert!(is_ignored_token(&norm_token("...")));
+        assert!(is_ignored_token(&norm_token("—")));
+        assert!(!is_ignored_token("so"));
         assert!(is_false_start("prod-"));
         assert!(!is_false_start("-"));
         assert!(!is_false_start("hello"));
@@ -379,14 +420,49 @@ mod tests {
                 start: 1.9,
                 end: 2.2,
             },
+            WordTiming {
+                word: "four".to_string(),
+                start: 2.3,
+                end: 2.6,
+            },
         ];
         let segs = build_transcript_segments(&words, &[], 0.8);
         assert_eq!(segs.len(), 3);
         assert_eq!(segs[0].text, "One.");
         assert_eq!(segs[1].text, "Two");
-        assert_eq!(segs[2].text, "Three");
+        assert_eq!(segs[2].text, "Three four");
 
         let reused = build_transcript_segments(&words, &segs[..1], 0.8);
         assert_eq!(reused.len(), 1);
+        assert!(build_transcript_segments(&[], &[], 0.8).is_empty());
+    }
+
+    #[test]
+    fn handles_zero_duration_token_and_ignored_candidate_entries() {
+        let thresholds: ThresholdsConfig =
+            serde_json::from_str(include_str!("../../../config/thresholds.json")).unwrap();
+        let words = vec![WordTiming {
+            word: "hello".to_string(),
+            start: 2.0,
+            end: 2.0,
+        }];
+        let metrics = compute_metrics(&MetricsInput {
+            words: &words,
+            recording_duration_s: 5.0,
+            intro_mark_ms: None,
+            conclusion_mark_ms: None,
+            marks_invalid: false,
+            target_seconds: 60,
+            thresholds: &thresholds,
+            fillers_sound: &["[UM]".to_string()],
+            fillers_candidate: &["---".to_string(), "you know".to_string(), "hello".to_string()],
+        });
+        assert_eq!(metrics.speaking_duration_s, 0.0);
+        assert_eq!(metrics.wpm_overall, 0.0);
+        assert_eq!(metrics.um_uh_per_min, 0.0);
+        assert_eq!(metrics.repeats_false_starts_per_min, 0.0);
+        assert_eq!(metrics.candidate_fillers_per_min, 0.0);
+        assert!(metrics.wpm_by_minute.is_empty());
+        assert_eq!(metrics.candidate_total, 1);
     }
 }

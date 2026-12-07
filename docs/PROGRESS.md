@@ -1,7 +1,7 @@
 # Green Room — Progress Log
 
 ## Current State
-- **Active Phase**: v3 Phase C — **Pass** (Practice flow v3, 3-pass Review v3, new UI components)
+- **Active Phase**: v3 Phase D — **Pass (pending manual)** (Metrics v3, Computed Scores, Report v3, Evaluator Pack)
 - **Previous Release**: `v2.0.0` (broken dev-mode installer; superseded by v3)
 
 ---
@@ -12,6 +12,30 @@
 3. **`evaluator_json.previous_focus` (SPEC 11.3)**: when there was no previous focus, `text`, `item_ids`, `done`, and `note` are all `null` (`item_ids` is `null`, not `[]`). When there was a previous focus, `done` is `"yes"`, `"partly"`, or `"no"`.
 4. **`max_topic_skips` storage (SPEC 15.6)**: Settings UI value is stored in SQLite `settings` and defaults to `config/thresholds.json` when unset; the app never edits config files on disk.
 5. **App logo (SPEC 23.1)**: `assets/brand/greenroom-icon.svg` is the single source of truth; app icons and brand assets are derived from it rather than generated from scratch.
+
+---
+
+## v3 Phase D — Metrics, Computed Scores, Report v3 & Evaluator Pack (**Pass (pending manual)**)
+
+### Changes
+- Updated `src-tauri/src/metrics/mod.rs` to drop punctuation-only ignored tokens before every metric (including speaking duration and pauses), fixed `wpm_by_minute` bucket overlap so leading/trailing silence never lowers a bucket, and added `candidate_total`, `repeats_false_starts_per_min`, `pauses_over_3s`, and persisted `computed` scores.
+- Created `src-tauri/src/scoring/mod.rs` with half-up rounding (`round_half_up_i32`, `round_half_up_1dp`), config-driven metric bands (`pace`, `um_uh`, `repeats_false_starts`, `long_pauses`), Timekeeper (`duration`/`intro`/`conclusion`/`total` out of 5), automatic red flags `RF-C4`/`RF-C5` using `d = floor(speaking_duration_s)`, zero-word no-speech handling (all four bands `null`, Timekeeper `0/5`, `RF-C4 = true`, `RF-C5 = false`), manual pillar % (`Queen` 16/32, `Prince` 16/32, `Princess` 10/20), and lowest-rated item selection.
+- Rewrote `src-tauri/src/report/mod.rs` to match Report Template v3 (SPEC 11.1–11.3) with `evaluator_json` containing every key (`null` for missing values, `previous_focus` all-null when none), `NO_SPEECH_NOTICE` when 0 words are transcribed, legacy session rejection, and mixed-era trend queries (metrics include legacy; pillars & Timekeeper v3 only).
+- Created `src-tauri/src/pack/mod.rs` and wired `save_evaluator_pack` Tauri command: probes `libmp3lame` once, formats `S{num:03}_{local_date}_{topic_id|custom}_*` filenames, caches `sessions/<id>/audio.mp3` (44.1 kHz mono 64 kbps), falls back to `_audio.m4a` (`-c:a copy`) if `libmp3lame` is absent, optionally bundles `MARKING_SCHEME.md`, remembers `last_pack_folder`, transitions session status to `exported`, and rejects legacy sessions.
+- Wired `ComputedScores`, `ManualPillarPct`, `PackExportResult`, and `saveEvaluatorPack` into `src/api/` and automatic red flag display after reveal in `src/screens/ReviewScreen.tsx`.
+- Added/updated test suites: `src-tauri/tests/fixtures/multiminute_rates.json`, `src-tauri/tests/metrics_fixtures.rs`, `src-tauri/tests/scoring_boundaries.rs`, `src-tauri/tests/report_snapshot.rs` (two `insta` v3 snapshots + zero-word test), and `src-tauri/tests/pack_export.rs` (filenames, real `ffmpeg` MP3 creation/caching/decode verification, `m4a` fallback, optional scheme copy, legacy rejection).
+
+### Verification & Gate Evidence
+- `npm run test`: 68/68 passed (`vitest run`)
+- `npm run typecheck`: clean (`tsc --noEmit`)
+- `npm run lint`: clean (`eslint src`)
+- `cargo test --manifest-path src-tauri/Cargo.toml`: 47/47 passed (22 unit + 25 integration)
+- `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`: clean
+- `uv run --group dev pytest tests` (in `asr/`): 4/4 passed (`greenroom_asr`)
+- `cargo llvm-cov --manifest-path src-tauri/Cargo.toml --show-missing-lines`:
+  - `src-tauri/src/scoring/mod.rs`: **100.00%** lines (`211/211`), **100.00%** functions (`15/15`), 0 uncovered lines
+  - `src-tauri/src/metrics/mod.rs`: **98.60%** lines (`352/357`, 5 derive macro lines), **100.00%** functions (`30/30`), 0 uncovered source lines
+- **Manual item deferred**: exporting an evaluator pack from a real human spoken recording (automated test verified MP3 encoding, caching, `ffmpeg` decode playability, and JSON parsing from a synthetic `ffmpeg` MP4; human spoken take covered under Needs Akshat #1 and #4).
 
 ---
 

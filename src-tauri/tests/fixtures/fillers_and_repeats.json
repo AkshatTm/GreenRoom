@@ -28,18 +28,20 @@
   "expected": {
     "speaking_duration_s": 64.0,
     "start_delay_s": 1.0,
-    "total_words": 15,
+    "total_words": 14,
     "um_uh_count": 3,
     "candidate_filler_counts": {
       "like": 1,
       "so": 1,
       "you know": 2
     },
+    "candidate_total": 4,
     "repeat_count": 3,
     "false_start_count": 1,
     "long_pause_count": 2,
     "longest_pause_s": 52.5,
     "longest_pause_at_s": 8.5,
+    "pauses_over_3s": 1,
     "intro_duration_s": 10.0,
     "conclusion_duration_s": 10.0,
     "body_duration_s": 44.0,
