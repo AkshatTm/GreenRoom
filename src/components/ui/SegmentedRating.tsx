@@ -8,10 +8,10 @@ type SegmentedRatingProps = {
   label: string;
 };
 
-const options = [
-  { value: 0, text: "Never", activeClass: "bg-done/16 border-done" },
-  { value: 1, text: "Sometimes", activeClass: "bg-amber/16 border-amber" },
-  { value: 2, text: "Often", activeClass: "bg-tally/16 border-tally" },
+export const ratingOptions = [
+  { value: 0, text: "Missing", activeClass: "bg-tally/16 border-tally" },
+  { value: 1, text: "Partly", activeClass: "bg-amber/16 border-amber" },
+  { value: 2, text: "Strong", activeClass: "bg-done/16 border-done" },
 ] as const;
 
 export function SegmentedRating({
@@ -35,18 +35,6 @@ export function SegmentedRating({
     if (event.key === "2") {
       event.preventDefault();
       onChange(2);
-      return;
-    }
-    if (event.key === "ArrowRight") {
-      event.preventDefault();
-      const next = value === undefined ? 0 : Math.min(2, value + 1);
-      onChange(next);
-      return;
-    }
-    if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      const prev = value === undefined ? 0 : Math.max(0, value - 1);
-      onChange(prev);
     }
   };
 
@@ -61,7 +49,7 @@ export function SegmentedRating({
         disabled && "opacity-60",
       )}
     >
-      {options.map((option) => {
+      {ratingOptions.map((option) => {
         const selected = value === option.value;
         return (
           <button

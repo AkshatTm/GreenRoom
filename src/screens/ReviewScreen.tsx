@@ -6,19 +6,23 @@ import { WaveformCanvas } from "@/components/review/WaveformCanvas";
 import {
   Button,
   ChecklistRow,
+  NotesGroup,
   Panel,
+  PillarHeader,
+  RedFlagList,
   Stage,
   StatusChip,
   StepperRail,
   type StepperItem,
 } from "@/components/ui";
 import {
+  allChecklistItems,
   itemIdsForPass,
   passDefinition,
   passOrder,
-  thresholds,
   type PassId,
 } from "@/lib/config";
+import { groupItemsByPillar } from "@/lib/review-helpers";
 import { isPassUnlocked, nextStep, playerModeFor } from "@/lib/review-flow";
 import { findUnrated, selfScore, type Ratings } from "@/lib/scoring";
 import { formatClock } from "@/lib/timer";
@@ -31,20 +35,29 @@ const passIcons: Record<PassId, string> = {
   both: "🎬 Both",
 };
 
+const focusOptions: Array<{ value: "yes" | "partly" | "no"; label: string }> = [
+  { value: "yes", label: "Yes" },
+  { value: "partly", label: "Partly" },
+  { value: "no", label: "No" },
+];
+
 export function ReviewScreen() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { showToast } = useAppContext();
+  const { showToast, rubric } = useAppContext();
+  const thresholds = rubric.thresholds;
 
   const [session, setSession] = useState<SessionDetail | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>("audio");
   const [ratings, setRatings] = useState<Ratings>({});
-  const [notes, setNotes] = useState("");
+  const [redFlags, setRedFlags] = useState<string[]>([]);
+  const [notesByPillar, setNotesByPillar] = useState<Record<string, string>>({});
   const [focusedIndex, setFocusedIndex] = useState(0);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [unratedIds, setUnratedIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
-  const [focusAnswer, setFocusAnswer] = useState<"yes" | "no">("yes");
+  const [focusAnswer, setFocusAnswer] = useState<"yes" | "partly" | "no">("yes");
   const [focusNote, setFocusNote] = useState("");
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -55,15 +68,23 @@ export function ReviewScreen() {
 
   const syncFormForTab = useCallback((detail: SessionDetail, tab: ActiveTab) => {
     if (tab === "focus") {
-      setFocusAnswer(detail.focusDone === "no" ? "no" : "yes");
+      setFocusAnswer(
+        detail.focusDone === "no"
+          ? "no"
+          : detail.focusDone === "partly"
+            ? "partly"
+            : "yes",
+      );
       setFocusNote(detail.focusNote ?? "");
       return;
     }
     const existing = detail.reviews.find((r) => r.pass === tab);
     setRatings(existing ? { ...existing.ratings } : {});
-    setNotes(existing ? existing.notes : "");
+    setRedFlags(existing ? [...existing.redFlags] : []);
+    setNotesByPillar(existing ? { ...existing.notesByPillar } : {});
     setUnratedIds([]);
     setFocusedIndex(0);
+    setExpandedId(null);
   }, []);
 
   const loadSession = useCallback(async () => {
@@ -118,10 +139,27 @@ export function ReviewScreen() {
     [session],
   );
   const isRevealed = Boolean(session?.transcriptRevealedAt);
-  const activePassDef = activeTab !== "focus" ? passDefinition(activeTab) : null;
+  const focusTargetSet = useMemo(
+    () => new Set(session?.previousFocusItemIds ?? []),
+    [session?.previousFocusItemIds],
+  );
+  const itemsById = useMemo(
+    () => new Map(allChecklistItems(rubric.checklists).map((item) => [item.id, item])),
+    [rubric.checklists],
+  );
+
+  const activePassDef =
+    activeTab !== "focus" ? passDefinition(activeTab, rubric.checklists) : null;
   const activeItemIds = useMemo(
-    () => (activeTab !== "focus" ? itemIdsForPass(activeTab) : []),
-    [activeTab],
+    () => (activeTab !== "focus" ? itemIdsForPass(activeTab, rubric.checklists) : []),
+    [activeTab, rubric.checklists],
+  );
+  const pillarGroups = useMemo(
+    () =>
+      activePassDef
+        ? groupItemsByPillar(activePassDef.items, rubric.checklists.pillars)
+        : [],
+    [activePassDef, rubric.checklists.pillars],
   );
   const playerMode =
     activeTab !== "focus"
@@ -160,11 +198,32 @@ export function ReviewScreen() {
   useEffect(() => {
     if (activeTab === "focus") return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.altKey && event.key.toLowerCase() === "p") {
+        event.preventDefault();
+        togglePlay();
+        return;
+      }
+      if (event.altKey && event.key === "ArrowLeft") {
+        event.preventDefault();
+        seekTo(currentTime - thresholds.seek_step_seconds);
+        return;
+      }
+      if (event.altKey && event.key === "ArrowRight") {
+        event.preventDefault();
+        seekTo(currentTime + thresholds.seek_step_seconds);
+        return;
+      }
+
       const target = event.target as HTMLElement | null;
-      const inText = target && (target.tagName === "TEXTAREA" || target.tagName === "INPUT");
+      const isCheckbox =
+        target instanceof HTMLInputElement && target.type === "checkbox";
+      const inText =
+        target !== null &&
+        (target.tagName === "TEXTAREA" ||
+          (target.tagName === "INPUT" && !isCheckbox));
       if (inText) return;
 
-      if (event.key === " ") {
+      if (event.key === " " && !isCheckbox) {
         event.preventDefault();
         togglePlay();
         return;
@@ -189,6 +248,14 @@ export function ReviewScreen() {
         setFocusedIndex((prev) => Math.min(activeItemIds.length - 1, prev + 1));
         return;
       }
+      if (event.key.toLowerCase() === "d") {
+        event.preventDefault();
+        const itemId = activeItemIds[focusedIndex];
+        if (itemId) {
+          setExpandedId((prev) => (prev === itemId ? null : itemId));
+        }
+        return;
+      }
       if (!isRevealed && (event.key === "0" || event.key === "1" || event.key === "2")) {
         event.preventDefault();
         const itemId = activeItemIds[focusedIndex];
@@ -201,7 +268,16 @@ export function ReviewScreen() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeTab, activeItemIds, focusedIndex, currentTime, isRevealed, seekTo, togglePlay]);
+  }, [
+    activeTab,
+    activeItemIds,
+    focusedIndex,
+    currentTime,
+    isRevealed,
+    seekTo,
+    togglePlay,
+    thresholds.seek_step_seconds,
+  ]);
 
   if (!session) {
     return <div className="text-[14px] text-text-muted">Loading session…</div>;
@@ -231,7 +307,9 @@ export function ReviewScreen() {
             ? "Skipped"
             : session.focusDone === "yes"
               ? "Yes"
-              : "No"
+              : session.focusDone === "partly"
+                ? "Partly"
+                : "No"
           : "Not started",
       state:
         activeTab === "focus"
@@ -255,7 +333,7 @@ export function ReviewScreen() {
     }
     setSaving(true);
     try {
-      const updated = await api.saveReview(id, activeTab, ratings, [], {});
+      const updated = await api.saveReview(id, activeTab, ratings, redFlags, notesByPillar);
       setSession(updated);
       showToast(activeTab === "both" ? "Results revealed" : "Pass saved");
       const next = nextStep(
@@ -286,10 +364,16 @@ export function ReviewScreen() {
     }
   };
 
+  const toggleRedFlag = (flagId: string) => {
+    if (isRevealed) return;
+    setRedFlags((prev) =>
+      prev.includes(flagId) ? prev.filter((x) => x !== flagId) : [...prev, flagId],
+    );
+  };
+
   const mediaSrc = session.recordingAbsPath ? api.resolveMediaUrl(session.recordingAbsPath) : "";
   const ratedCount = activeItemIds.filter((itemId) => ratings[itemId] !== undefined).length;
-  const liveScore =
-    activeItemIds.length > 0 ? selfScore(ratings, activeItemIds) : 100;
+  const liveScore = activeItemIds.length > 0 ? selfScore(ratings, activeItemIds) : 0;
 
   return (
     <div className="flex flex-col gap-5">
@@ -297,10 +381,9 @@ export function ReviewScreen() {
         <div className="min-w-0">
           <div className="tabular-nums text-[12px] font-medium text-text-muted">
             Session #{session.sessionNumber}
+            {session.topicId ? ` · ${session.topicId}` : ""}
           </div>
-          <h1 className="m-0 truncate text-[28px] font-semibold leading-tight text-text">
-            {session.topic}
-          </h1>
+          <h1 className="m-0 truncate text-[20px] font-semibold text-text">{session.topic}</h1>
         </div>
         <div className="flex items-center gap-3">
           {session.job && (
@@ -311,224 +394,293 @@ export function ReviewScreen() {
               onRetry={() => void api.retryProcessing(session.id)}
             />
           )}
-          {isRevealed && (
-            <Button variant="secondary" size="sm" onClick={() => navigate(`/summary/${session.id}`)}>
+          {isRevealed && session.focusDone !== null && (
+            <Button variant="primary" size="sm" onClick={() => navigate(`/summary/${session.id}`)}>
               Open summary
             </Button>
           )}
         </div>
       </div>
 
-      <div className="grid grid-cols-[164px_minmax(220px,1fr)_364px] items-start gap-4 xl:grid-cols-[200px_minmax(0,1fr)_400px] xl:gap-5">
-        <StepperRail
-          items={stepperItems}
-          onSelect={(tabId) => {
-            const nextTab = tabId as ActiveTab;
-            setActiveTab(nextTab);
-            syncFormForTab(session, nextTab);
-          }}
-        />
+      <div className="grid grid-cols-[180px_minmax(0,1fr)_440px] items-start gap-5 xl:grid-cols-[200px_minmax(0,1fr)_440px]">
+        <Panel compact>
+          <StepperRail
+            items={stepperItems}
+            onSelect={(tabId) => {
+              const next = tabId as ActiveTab;
+              setActiveTab(next);
+              syncFormForTab(session, next);
+            }}
+          />
+        </Panel>
 
-        <div className="flex min-w-0 flex-col gap-3">
+        <div className="flex min-w-0 flex-col gap-4">
           <Stage className="aspect-video w-full">
             <video
               ref={videoRef}
               src={mediaSrc || undefined}
-              playsInline
               muted={playerMode.videoMuted}
-              onPlay={() => setIsPlaying(true)}
-              onPause={() => setIsPlaying(false)}
               onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
               onLoadedMetadata={(event) => {
                 if (Number.isFinite(event.currentTarget.duration)) {
                   setDuration(event.currentTarget.duration);
                 }
               }}
-              className={
-                playerMode.videoHidden
-                  ? "sr-only"
-                  : "block h-full w-full object-contain"
-              }
+              onPlay={() => setIsPlaying(true)}
+              onPause={() => setIsPlaying(false)}
+              className={`h-full w-full object-contain ${playerMode.videoHidden ? "hidden" : "block"}`}
             />
             {playerMode.videoHidden && (
-              <WaveformCanvas
-                peaks={session.peaks}
-                currentTime={currentTime}
-                duration={duration}
-                onSeek={seekTo}
-              />
+              <div className="flex h-full w-full flex-col justify-center gap-3 bg-surface-1 p-6">
+                <div className="text-[12px] font-medium text-text-muted">
+                  🎧 Audio only — video hidden for Pass 1
+                </div>
+                <WaveformCanvas
+                  peaks={session.peaks}
+                  currentTime={currentTime}
+                  duration={duration}
+                  onSeek={seekTo}
+                />
+              </div>
             )}
-            {!playerMode.videoHidden && !mediaSrc && (
-              <div className="absolute inset-0 flex items-center justify-center text-[14px] text-text-muted">
-                Mock recording preview (no local video file)
+            {!mediaSrc && !playerMode.videoHidden && (
+              <div className="flex h-full w-full items-center justify-center bg-surface-1 text-[14px] text-text-muted">
+                {playerMode.videoMuted
+                  ? "🎥 Video only (muted preview)"
+                  : "🎬 Video + audio playback"}
               </div>
             )}
           </Stage>
 
           <Panel compact className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Button variant="secondary" size="sm" onClick={togglePlay}>
+                  {isPlaying ? "Pause" : "Play"}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => seekTo(currentTime - thresholds.seek_step_seconds)}
+                >
+                  −{thresholds.seek_step_seconds} s
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => seekTo(currentTime + thresholds.seek_step_seconds)}
+                >
+                  +{thresholds.seek_step_seconds} s
+                </Button>
+              </div>
+              <div className="tabular-nums text-[13px] text-text-muted">
+                {formatClock(currentTime)} / {formatClock(duration)}
+              </div>
+              <div className="flex items-center gap-1">
+                {thresholds.playback_speeds.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setSpeed(s)}
+                    className={`tabular-nums h-7 cursor-pointer rounded-control border px-2 text-[12px] font-medium ${
+                      speed === s
+                        ? "border-cue bg-cue/16 text-text"
+                        : "border-border bg-surface-2 text-text-muted hover:text-text"
+                    }`}
+                  >
+                    {s}×
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <input
               type="range"
               aria-label="Seek recording"
               min={0}
               max={Math.max(1, duration)}
               step={0.1}
-              value={Math.min(currentTime, duration || 1)}
+              value={currentTime}
               onChange={(event) => seekTo(Number(event.target.value))}
               className="w-full accent-cue"
             />
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <Button variant="secondary" size="sm" onClick={togglePlay}>
-                  {isPlaying ? "Pause" : "Play"}
-                </Button>
-                <span className="tabular-nums text-[13px] text-text-muted">
-                  {formatClock(currentTime)} / {formatClock(duration)}
-                </span>
-              </div>
-              <div className="inline-flex items-center gap-1 rounded-control border border-border bg-bg p-0.5">
-                {thresholds.playback_speeds.map((rate) => (
-                  <button
-                    key={rate}
-                    type="button"
-                    onClick={() => setSpeed(rate)}
-                    className={`tabular-nums h-7 cursor-pointer rounded-control border-0 px-2 text-[12px] font-medium ${
-                      speed === rate
-                        ? "bg-surface-3 text-text"
-                        : "bg-transparent text-text-muted hover:text-text"
-                    }`}
-                  >
-                    {rate}×
-                  </button>
-                ))}
-              </div>
-            </div>
+
             <div className="text-[12px] text-text-faint">
-              Space play/pause · ←/→ 5 s · ↑/↓ choose item · 0/1/2 rate
+              Alt+P play/pause · ←/→ 5 s · ↑/↓ choose item · 0/1/2 rate · D details · Alt+T timestamp
             </div>
           </Panel>
         </div>
 
-        {activeTab === "focus" ? (
-          <Panel className="flex flex-col gap-4">
-            <h2 className="m-0 text-[20px] font-semibold text-text">Focus check</h2>
-            {session.previousFocus ? (
-              <>
-                <div className="rounded-control border border-border bg-bg p-3 text-[14px] text-text">
-                  {session.previousFocus}
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-[12px] font-medium text-text-muted">
-                    Did you work on it?
-                  </span>
-                  <div className="inline-flex gap-2">
-                    {(["yes", "no"] as const).map((choice) => (
-                      <button
-                        key={choice}
-                        type="button"
-                        onClick={() => setFocusAnswer(choice)}
-                        className={`h-9 flex-1 cursor-pointer rounded-control border text-[14px] font-medium ${
-                          focusAnswer === choice
-                            ? choice === "yes"
-                              ? "border-done bg-done/16 text-text"
-                              : "border-tally bg-tally/16 text-text"
-                            : "border-border bg-surface-2 text-text-muted hover:text-text"
-                        }`}
+        <Panel className="flex max-h-[calc(100vh-148px)] flex-col overflow-hidden p-0">
+          {activeTab === "focus" ? (
+            <div className="flex flex-col gap-4 p-6">
+              <h2 className="m-0 text-[20px] font-semibold text-text">Focus check</h2>
+              {session.previousFocus ? (
+                <>
+                  <div className="rounded-control border border-border bg-bg p-3 text-[14px] text-text">
+                    <div className="text-[12px] font-medium text-text-muted">
+                      Yesterday's focus
+                    </div>
+                    <div className="mt-1">{session.previousFocus}</div>
+                    {session.previousFocusItemIds.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {session.previousFocusItemIds.map((itemId) => {
+                          const def = itemsById.get(itemId);
+                          return (
+                            <span
+                              key={itemId}
+                              className="inline-flex h-6 items-center gap-1.5 rounded-pill border border-cue/60 bg-cue/16 px-2 text-[12px] font-medium text-text"
+                            >
+                              <span className="tabular-nums text-cue">{itemId}</span>
+                              <span>{def?.label ?? itemId}</span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {focusOptions.map((option) => (
+                      <Button
+                        key={option.value}
+                        variant={focusAnswer === option.value ? "primary" : "secondary"}
+                        size="sm"
+                        onClick={() => setFocusAnswer(option.value)}
                       >
-                        {choice === "yes" ? "Yes" : "No"}
-                      </button>
+                        {option.label}
+                      </Button>
                     ))}
                   </div>
-                </div>
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-[12px] font-medium text-text-muted">Note</span>
-                  <textarea
-                    value={focusNote}
-                    onChange={(event) => setFocusNote(event.target.value)}
-                    placeholder="What happened when you tried it?"
-                    rows={4}
-                    className="rounded-control border border-border bg-bg p-3 text-[14px] text-text placeholder:text-text-faint"
-                  />
-                </label>
-              </>
-            ) : (
-              <p className="m-0 text-[14px] text-text-muted">No focus from last time.</p>
-            )}
-            <Button
-              variant="primary"
-              loading={saving}
-              onClick={() => void handleSaveFocus()}
-              className="w-full"
-            >
-              Finish review
-            </Button>
-          </Panel>
-        ) : (
-          <Panel className="flex flex-col gap-4 p-0">
-            <div className="flex items-center justify-between border-b border-border px-5 py-4">
-              <div>
-                <h2 className="m-0 text-[16px] font-semibold text-text">
-                  {passIcons[activeTab]}
-                </h2>
-                <div className="tabular-nums text-[12px] text-text-muted">
-                  {ratedCount}/{activeItemIds.length} rated
-                </div>
-              </div>
-              <div className="tabular-nums text-[20px] font-semibold text-text">
-                {liveScore}/100
-              </div>
-            </div>
 
-            {isRevealed && (
-              <div className="mx-5 rounded-control border border-border bg-surface-2 px-3 py-2 text-[12px] text-text-muted">
-                Locked after results were revealed
-              </div>
-            )}
-
-            <div className="max-h-[380px] overflow-y-auto">
-              {(activePassDef?.items ?? []).map((item, idx) => (
-                <ChecklistRow
-                  key={item.id}
-                  id={item.id}
-                  label={item.label}
-                  value={ratings[item.id]}
-                  focused={focusedIndex === idx}
-                  unratedError={unratedIds.includes(item.id)}
-                  disabled={isRevealed}
-                  onFocus={() => setFocusedIndex(idx)}
-                  onChange={(val) => {
-                    if (isRevealed) return;
-                    setRatings((prev) => ({ ...prev, [item.id]: val }));
-                    setUnratedIds((prev) => prev.filter((u) => u !== item.id));
-                  }}
-                />
-              ))}
-            </div>
-
-            <div className="flex flex-col gap-3 border-t border-border px-5 py-4">
-              <label className="flex flex-col gap-1">
-                <span className="text-[12px] font-medium text-text-muted">Pass notes</span>
-                <textarea
-                  value={notes}
-                  disabled={isRevealed}
-                  onChange={(event) => setNotes(event.target.value)}
-                  rows={3}
-                  placeholder="Observations from this pass"
-                  className="rounded-control border border-border bg-bg p-2.5 text-[14px] text-text placeholder:text-text-faint disabled:opacity-60"
-                />
-              </label>
-              {!isRevealed && (
-                <Button
-                  variant="primary"
-                  loading={saving}
-                  onClick={() => void handleSavePass()}
-                  className="w-full"
-                >
-                  {activeTab === "both" ? "Save and reveal results" : "Save and continue"}
-                </Button>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-[12px] font-medium text-text-muted">Note (optional)</span>
+                    <textarea
+                      value={focusNote}
+                      onChange={(event) => setFocusNote(event.target.value)}
+                      placeholder="What worked or still slipped?"
+                      rows={3}
+                      className="resize-none rounded-control border border-border bg-bg p-3 text-[14px] text-text placeholder:text-text-faint"
+                    />
+                  </label>
+                </>
+              ) : (
+                <p className="m-0 text-[14px] text-text-muted">No focus from last time.</p>
               )}
+
+              <Button
+                variant="primary"
+                loading={saving}
+                onClick={() => void handleSaveFocus()}
+              >
+                Finish review
+              </Button>
             </div>
-          </Panel>
-        )}
+          ) : (
+            <>
+              <div className="flex flex-col gap-1 border-b border-border px-4 py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[16px] font-semibold text-text">
+                    {activePassDef?.title}
+                  </div>
+                  <div className="tabular-nums text-[12px] text-text-muted">
+                    {ratedCount}/{activeItemIds.length} rated · {liveScore}/100
+                  </div>
+                </div>
+                {activePassDef?.instruction && (
+                  <div className="text-[12px] text-text-muted">{activePassDef.instruction}</div>
+                )}
+                <div className="text-[12px] text-text-faint">
+                  If unsure between two ratings, pick the lower one.
+                </div>
+              </div>
+
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                {pillarGroups.map((group) => {
+                  const groupRated = group.items.filter(
+                    (i) => ratings[i.id] !== undefined,
+                  ).length;
+                  return (
+                    <div key={group.pillar.id}>
+                      <PillarHeader
+                        icon={group.pillar.icon}
+                        label={group.pillar.label}
+                        rated={groupRated}
+                        total={group.items.length}
+                      />
+                      {group.items.map((item) => {
+                        const flatIdx = activeItemIds.indexOf(item.id);
+                        return (
+                          <ChecklistRow
+                            key={item.id}
+                            id={item.id}
+                            label={item.label}
+                            check={item.check}
+                            anchor0={item.anchor_0}
+                            anchor2={item.anchor_2}
+                            value={ratings[item.id]}
+                            focused={flatIdx === focusedIndex}
+                            expanded={expandedId === item.id}
+                            isFocusTarget={focusTargetSet.has(item.id)}
+                            unratedError={unratedIds.includes(item.id)}
+                            disabled={isRevealed}
+                            onFocus={() => setFocusedIndex(flatIdx)}
+                            onToggleExpand={() =>
+                              setExpandedId((prev) => (prev === item.id ? null : item.id))
+                            }
+                            onChange={(val) => {
+                              setRatings((prev) => ({ ...prev, [item.id]: val }));
+                              setUnratedIds((prev) => prev.filter((u) => u !== item.id));
+                            }}
+                          />
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+
+                {activePassDef && (
+                  <RedFlagList
+                    flags={activePassDef.red_flags}
+                    checked={redFlags}
+                    revealed={isRevealed}
+                    disabled={isRevealed}
+                    onToggle={toggleRedFlag}
+                  />
+                )}
+
+                {activePassDef && (
+                  <NotesGroup
+                    pillars={activePassDef.notes}
+                    values={notesByPillar}
+                    currentTimeSeconds={currentTime}
+                    disabled={isRevealed}
+                    onChange={(pillar, text) =>
+                      setNotesByPillar((prev) => ({ ...prev, [pillar]: text }))
+                    }
+                  />
+                )}
+              </div>
+
+              <div className="border-t border-border px-4 py-3">
+                {isRevealed ? (
+                  <div className="text-[12px] text-text-muted">
+                    Locked after results were revealed
+                  </div>
+                ) : (
+                  <Button
+                    variant="primary"
+                    loading={saving}
+                    onClick={() => void handleSavePass()}
+                    className="w-full"
+                  >
+                    {activeTab === "both" ? "Save and reveal results" : "Save and continue"}
+                  </Button>
+                )}
+              </div>
+            </>
+          )}
+        </Panel>
       </div>
     </div>
   );

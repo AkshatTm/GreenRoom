@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import {
   api,
@@ -6,6 +6,7 @@ import {
   type AppSettings,
   type DevicesResponse,
   type SavingStageEvent,
+  type TopicState,
 } from "@/api";
 import { useAppContext } from "@/components/AppContext";
 import { CameraCanvas } from "@/components/session/CameraCanvas";
@@ -15,18 +16,20 @@ import {
   LevelMeter,
   Panel,
   Stage,
+  TechniqueCard,
   TimeBar,
   TimerDisplay,
 } from "@/components/ui";
-import { thresholds, topicCategoryOrder } from "@/lib/config";
+import { allChecklistItems } from "@/lib/config";
 import {
   applyMark,
   emptyMarks,
   markKindForKey,
   type Marks,
 } from "@/lib/marks";
+import { planLineStatus, skipButtonState } from "@/lib/review-helpers";
 import { capState, countdownState, formatClock } from "@/lib/timer";
-import { allTopics, buildCustomTopic, type Topic } from "@/lib/topics";
+import { buildCustomTopic, type Topic } from "@/lib/topics";
 
 type PracticePhase =
   | "device"
@@ -46,38 +49,43 @@ const savingSteps: Array<{ key: SavingStageEvent["stage"]; label: string }> = [
   { key: "building_waveform", label: "Building waveform" },
 ];
 
+const notesPlaceholder =
+  "Plan: <opening> → <body technique(s)> → <point technique> | Stance: <one line>\nExample: Plan: KWA → SPELT + VAP → PEEP | Stance: Delimitation is needed, but with a cap that protects states that controlled population.";
+
 export function PracticeScreen() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { setFocusMode, showToast } = useAppContext();
+  const { setFocusMode, showToast, rubric } = useAppContext();
+  const thresholds = rubric.thresholds;
 
   const presetTopic = (location.state as PracticeLocationState)?.presetTopic ?? null;
+  const isRepeatPreset = presetTopic?.source === "repeat";
 
   const [phase, setPhase] = useState<PracticePhase>("device");
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [devices, setDevices] = useState<DevicesResponse | null>(null);
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [deviceError, setDeviceError] = useState<string | null>(null);
+  const [framingGuide, setFramingGuide] = useState(true);
 
   const [frame, setFrame] = useState<Uint8Array | null>(null);
   const [hasReceivedFrame, setHasReceivedFrame] = useState(false);
   const [micDbfs, setMicDbfs] = useState(-60);
   const [micPassed, setMicPassed] = useState(false);
 
+  const [topicState, setTopicState] = useState<TopicState | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
-  const [topic, setTopic] = useState<Topic>(() => {
-    if (presetTopic) return presetTopic;
-    const first = allTopics()[0];
-    return {
-      id: first.id,
-      text: first.text,
-      category: first.category,
-      source: "bank",
-    };
-  });
+  const [topic, setTopic] = useState<Topic | null>(() => presetTopic);
   const [customMode, setCustomMode] = useState(false);
   const [customInput, setCustomInput] = useState("");
-  const [customCategory, setCustomCategory] = useState<string>(topicCategoryOrder[0]);
+  const [customCategory, setCustomCategory] = useState<string>(
+    rubric.categories[0] ?? "Interview",
+  );
+  const [researchLength, setResearchLength] = useState<number>(thresholds.research_seconds);
+  const [techniqueCollapsed, setTechniqueCollapsed] = useState(false);
+  const [previousFocus, setPreviousFocus] = useState<{ text: string; itemIds: string[] } | null>(
+    null,
+  );
 
   const [researchNotes, setResearchNotes] = useState("");
   const [researchElapsed, setResearchElapsed] = useState(0);
@@ -94,8 +102,9 @@ export function PracticeScreen() {
   const [savingStage, setSavingStage] = useState<SavingStageEvent["stage"]>("finalising");
   const stoppingRef = useRef(false);
   const speakStartTimeRef = useRef<number | null>(null);
-  const topicRef = useRef(topic);
+  const topicRef = useRef<Topic | null>(topic);
   const notesRef = useRef(researchNotes);
+  const researchLengthRef = useRef(researchLength);
 
   useEffect(() => {
     topicRef.current = topic;
@@ -106,6 +115,10 @@ export function PracticeScreen() {
   }, [researchNotes]);
 
   useEffect(() => {
+    researchLengthRef.current = researchLength;
+  }, [researchLength]);
+
+  useEffect(() => {
     setFocusMode(phase === "countin" || phase === "speak");
     return () => setFocusMode(false);
   }, [phase, setFocusMode]);
@@ -114,20 +127,61 @@ export function PracticeScreen() {
     await Promise.allSettled([api.stopPreview(), api.stopMicMeter()]);
   }, []);
 
+  const syncTopicFromState = useCallback(
+    (state: TopicState) => {
+      setTopicState(state);
+      if (!isRepeatPreset) {
+        if (state.offered) {
+          setSelectedCategory(state.offered.categoryFilter ?? "all");
+          setTopic({
+            id: state.offered.topic.id,
+            text: state.offered.topic.text,
+            category: state.offered.topic.category,
+            source: "bank",
+          });
+        } else {
+          setTopic(null);
+        }
+      }
+    },
+    [isRepeatPreset],
+  );
+
   const startDeviceStreams = useCallback(async () => {
     setDeviceError(null);
     setHasReceivedFrame(false);
     setMicPassed(false);
     setFrame(null);
     try {
-      const [appInfo, devList, currentSettings] = await Promise.all([
+      const [appInfo, devList, currentSettings, tState, sessionList] = await Promise.all([
         api.appInfo(),
         api.listDevices(),
         api.getSettings(),
+        api.getTopicState().catch(() => null),
+        api.listSessions().catch(() => []),
       ]);
       setInfo(appInfo);
       setDevices(devList);
       setSettings(currentSettings);
+      setFramingGuide(currentSettings.framingGuideDefault);
+      if (tState) {
+        syncTopicFromState(tState);
+      }
+
+      const latestWithFocus = sessionList.find(
+        (s) => s.nextFocus && s.nextFocus.trim().length > 0,
+      );
+      if (latestWithFocus) {
+        const detail = await api.getSession(latestWithFocus.id).catch(() => null);
+        if (detail?.nextFocus) {
+          setPreviousFocus({
+            text: detail.nextFocus,
+            itemIds: detail.nextFocusItemIds ?? [],
+          });
+        }
+      } else {
+        setPreviousFocus(null);
+      }
 
       if (devList.cameras.length > 0) {
         await api.startPreview((bytes) => {
@@ -150,7 +204,7 @@ export function PracticeScreen() {
           : "Could not open camera or microphone.";
       setDeviceError(msg);
     }
-  }, []);
+  }, [syncTopicFromState]);
 
   useEffect(() => {
     if (phase !== "device") return;
@@ -161,40 +215,92 @@ export function PracticeScreen() {
   }, [phase, startDeviceStreams]);
 
   useEffect(() => {
+    if (phase !== "device") return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "SELECT" || target.tagName === "INPUT")) return;
+      if (event.key.toLowerCase() === "g") {
+        event.preventDefault();
+        setFramingGuide((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [phase]);
+
+  useEffect(() => {
     return () => {
       void stopPreviewAndMic();
     };
   }, [stopPreviewAndMic]);
 
-  const rerollTopic = useCallback(() => {
-    void api
-      .drawTopic(selectedCategory === "all" ? null : selectedCategory, true)
-      .then((st) => {
-        if (st.offered) {
+  const handleSelectCategory = useCallback(
+    async (category: string) => {
+      setSelectedCategory(category);
+      try {
+        const next = await api.drawTopic(category === "all" ? null : category, false);
+        setTopicState(next);
+        if (next.offered) {
           setTopic({
-            id: st.offered.topic.id,
-            text: st.offered.topic.text,
-            category: st.offered.topic.category,
+            id: next.offered.topic.id,
+            text: next.offered.topic.text,
+            category: next.offered.topic.category,
             source: "bank",
           });
+        } else {
+          setTopic(null);
         }
-      })
-      .catch(() => undefined);
-  }, [selectedCategory]);
+      } catch (err) {
+        const msg =
+          err && typeof err === "object" && "message" in err
+            ? String((err as { message: string }).message)
+            : "Could not draw a topic.";
+        showToast(msg);
+      }
+    },
+    [showToast],
+  );
+
+  const handleSkipTopic = useCallback(async () => {
+    if (isRepeatPreset) return;
+    if ((topicState?.offered?.skipsLeft ?? 0) <= 0) return;
+    try {
+      const next = await api.drawTopic(selectedCategory === "all" ? null : selectedCategory, true);
+      setTopicState(next);
+      if (next.offered) {
+        setTopic({
+          id: next.offered.topic.id,
+          text: next.offered.topic.text,
+          category: next.offered.topic.category,
+          source: "bank",
+        });
+      }
+    } catch (err) {
+      const msg =
+        err && typeof err === "object" && "message" in err
+          ? String((err as { message: string }).message)
+          : "No skips left for this session.";
+      showToast(msg);
+    }
+  }, [isRepeatPreset, selectedCategory, showToast, topicState]);
 
   useEffect(() => {
     if (phase !== "topic") return;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      const inInput = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA");
+      const inInput =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT");
       if (inInput) return;
-      if (event.key.toLowerCase() === "r") {
+      if (event.key.toLowerCase() === "r" && !isRepeatPreset) {
         event.preventDefault();
-        rerollTopic();
+        void handleSkipTopic();
       } else if (event.key.toLowerCase() === "w") {
         event.preventDefault();
         setCustomMode(true);
-      } else if (event.key === "Enter") {
+      } else if (event.key === "Enter" && topic) {
         event.preventDefault();
         setResearchElapsed(0);
         setResearchPreviewReady(false);
@@ -203,7 +309,7 @@ export function PracticeScreen() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [phase, rerollTopic]);
+  }, [phase, handleSkipTopic, isRepeatPreset, topic]);
 
   useEffect(() => {
     if (phase !== "research") return;
@@ -234,14 +340,14 @@ export function PracticeScreen() {
     const id = window.setInterval(() => {
       const elapsed = Math.floor((Date.now() - started) / 1000);
       setResearchElapsed(elapsed);
-      if (elapsed >= thresholds.research_seconds) {
+      if (elapsed >= researchLengthRef.current) {
         window.clearInterval(id);
         setCountInLeft(thresholds.count_in_seconds);
         setPhase("countin");
       }
     }, 250);
     return () => window.clearInterval(id);
-  }, [phase, researchPreviewReady, researchElapsed]);
+  }, [phase, researchPreviewReady, researchElapsed, thresholds.count_in_seconds]);
 
   useEffect(() => {
     if (phase !== "research") return;
@@ -252,11 +358,14 @@ export function PracticeScreen() {
         event.preventDefault();
         setCountInLeft(thresholds.count_in_seconds);
         setPhase("countin");
+      } else if (event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setTechniqueCollapsed((prev) => !prev);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [phase]);
+  }, [phase, thresholds.count_in_seconds]);
 
   useEffect(() => {
     if (phase !== "countin") return;
@@ -293,13 +402,18 @@ export function PracticeScreen() {
       }
       setPhase("saving");
       setSavingStage("finalising");
+      const activeTopic = topicRef.current;
       try {
         const sessionId = await api.stopRecording(
           {
-            topic: topicRef.current.text,
-            topicCategory: topicRef.current.category,
+            topic: activeTopic?.text ?? "Untitled topic",
+            topicCategory: activeTopic?.category ?? "Interview",
+            topicSource: activeTopic?.source ?? "custom",
+            topicId: activeTopic?.id ?? null,
+            customCategory: activeTopic?.source === "custom" ? activeTopic.category : null,
+            repeatOfSessionId: activeTopic?.repeatOfSessionId ?? null,
             researchNotes: notesRef.current,
-            researchSeconds: thresholds.research_seconds,
+            researchSeconds: researchLengthRef.current,
             targetSeconds: thresholds.target_seconds,
           },
           (event) => setSavingStage(event.stage),
@@ -315,7 +429,7 @@ export function PracticeScreen() {
         setPhase("device");
       }
     },
-    [navigate, showToast],
+    [navigate, showToast, thresholds.target_seconds],
   );
 
   useEffect(() => {
@@ -393,7 +507,13 @@ export function PracticeScreen() {
       }
     }, 200);
     return () => window.clearInterval(id);
-  }, [phase, recordingLive, finishRecording]);
+  }, [
+    phase,
+    recordingLive,
+    finishRecording,
+    thresholds.max_recording_seconds,
+    thresholds.recording_cap_warning_seconds,
+  ]);
 
   useEffect(() => {
     if (phase !== "speak") return;
@@ -423,32 +543,58 @@ export function PracticeScreen() {
     await startDeviceStreams();
   };
 
+  const itemsById = useMemo(
+    () => new Map(allChecklistItems(rubric.checklists).map((item) => [item.id, item])),
+    [rubric.checklists],
+  );
+
+  const planStatus = useMemo(() => planLineStatus(researchNotes), [researchNotes]);
+
+  const categoryTechniqueRow = useMemo(() => {
+    const cat = topic?.category;
+    if (!cat) return null;
+    return rubric.techniques.categories.find((row) => row.category === cat) ?? null;
+  }, [rubric.techniques.categories, topic?.category]);
+
   if (phase === "device") {
     const hasCamera = (devices?.cameras.length ?? 0) > 0;
     const hasMic = (devices?.mics.length ?? 0) > 0;
     const canContinue = hasReceivedFrame && micPassed;
     const isPrivacyBlocked =
       deviceError !== null &&
-      (deviceError.toLowerCase().includes("privacy") ||
-        deviceError.toLowerCase().includes("access denied") ||
-        deviceError.toLowerCase().includes("blocked"));
+      (deviceError.toLowerCase().includes("access") ||
+        deviceError.toLowerCase().includes("denied") ||
+        deviceError.toLowerCase().includes("privacy"));
 
     return (
       <div className="flex flex-col gap-6">
         <div className="flex items-center justify-between gap-4">
-          <h1 className="m-0 text-[28px] font-semibold text-text">Check camera and mic</h1>
-          {info?.encoder && info.encoder !== "h264_nvenc" && (
-            <span className="text-[12px] text-text-faint">Using CPU encoding</span>
-          )}
+          <h1 className="m-0 text-[28px] font-semibold leading-tight text-text">Device check</h1>
+          <div className="flex items-center gap-3">
+            {info && info.encoder !== "h264_nvenc" && (
+              <span className="text-[12px] text-text-faint">Using CPU encoding</span>
+            )}
+            <Button
+              variant={framingGuide ? "secondary" : "ghost"}
+              size="sm"
+              kbd="G"
+              onClick={() => setFramingGuide((prev) => !prev)}
+            >
+              {framingGuide ? "Framing guide on" : "Framing guide off"}
+            </Button>
+          </div>
         </div>
 
-        <div className="grid grid-cols-[minmax(0,720px)_minmax(280px,1fr)] items-start gap-6">
+        <div className="grid grid-cols-[minmax(0,720px)_320px] items-start gap-6">
           <Stage className="aspect-video w-full max-w-[720px]">
-            {hasReceivedFrame ? (
-              <CameraCanvas frame={frame} mirrored />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center px-6 text-center text-[14px] text-text-muted">
-                {hasCamera ? "Starting camera preview…" : "No camera found"}
+            <CameraCanvas frame={frame} mirrored />
+            {framingGuide && (
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+                <div className="absolute inset-x-0 top-1/3 h-px bg-border-strong" />
+                <div className="absolute inset-y-0 left-1/2 w-px bg-border-strong" />
+                <div className="stage-scrim absolute inset-x-0 bottom-0 px-4 pt-8 pb-3 text-[12px] text-text-muted">
+                  Head to waist in frame, lens at eye level
+                </div>
               </div>
             )}
           </Stage>
@@ -457,11 +603,11 @@ export function PracticeScreen() {
             <label className="flex flex-col gap-1.5">
               <span className="text-[12px] font-medium text-text-muted">Camera</span>
               <select
-                value={settings?.cameraName ?? devices?.cameras[0]?.name ?? ""}
+                value={settings?.cameraName ?? ""}
                 onChange={(event) => void handleDeviceChange("cameraName", event.target.value)}
                 className="h-10 rounded-control border border-border bg-surface-2 px-3 text-[14px] text-text"
               >
-                {!hasCamera && <option value="">No camera found</option>}
+                <option value="">First available camera</option>
                 {(devices?.cameras ?? []).map((cam) => (
                   <option key={cam.name} value={cam.name}>
                     {cam.name}
@@ -473,11 +619,11 @@ export function PracticeScreen() {
             <label className="flex flex-col gap-1.5">
               <span className="text-[12px] font-medium text-text-muted">Microphone</span>
               <select
-                value={settings?.micName ?? devices?.mics[0]?.name ?? ""}
+                value={settings?.micName ?? ""}
                 onChange={(event) => void handleDeviceChange("micName", event.target.value)}
                 className="h-10 rounded-control border border-border bg-surface-2 px-3 text-[14px] text-text"
               >
-                {!hasMic && <option value="">No microphone found</option>}
+                <option value="">First available microphone</option>
                 {(devices?.mics ?? []).map((mic) => (
                   <option key={mic.name} value={mic.name}>
                     {mic.name}
@@ -572,136 +718,182 @@ export function PracticeScreen() {
   }
 
   if (phase === "topic") {
+    const skipUi = skipButtonState(topicState?.offered?.skipsLeft ?? 0);
+    const researchOptions =
+      thresholds.research_seconds_options.length > 0
+        ? thresholds.research_seconds_options
+        : [180, 60];
+
     return (
       <div className="flex flex-col gap-6">
-        <h1 className="m-0 text-[28px] font-semibold text-text">Choose a topic</h1>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="m-0 text-[28px] font-semibold text-text">Choose a topic</h1>
+          <div className="inline-flex items-center gap-1 rounded-control border border-border bg-surface-1 p-1">
+            {researchOptions.map((secs) => {
+              const selected = researchLength === secs;
+              const label = secs === 60 ? "1:00 drill" : formatClock(secs);
+              return (
+                <button
+                  key={secs}
+                  type="button"
+                  onClick={() => setResearchLength(secs)}
+                  className={`h-7 cursor-pointer rounded-control px-3 text-[12px] font-medium tabular-nums transition-colors duration-[var(--dur-fast)] ${
+                    selected
+                      ? "bg-surface-3 text-text"
+                      : "bg-transparent text-text-muted hover:text-text"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedCategory("all");
-              void api.drawTopic(null, false).then((st) => {
-                if (st.offered) {
-                  setTopic({
-                    id: st.offered.topic.id,
-                    text: st.offered.topic.text,
-                    category: st.offered.topic.category,
-                    source: "bank",
-                  });
-                }
-              });
-            }}
-            className={`h-8 cursor-pointer rounded-pill border px-3 text-[12px] font-medium transition-colors duration-[var(--dur-fast)] ${
-              selectedCategory === "all"
-                ? "border-cue bg-cue/16 text-text"
-                : "border-border bg-surface-1 text-text-muted hover:bg-surface-2 hover:text-text"
-            }`}
-          >
-            All
-          </button>
-          {topicCategoryOrder.map((cat) => (
+        {!isRepeatPreset && (
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
             <button
-              key={cat}
               type="button"
-              onClick={() => {
-                setSelectedCategory(cat);
-                void api.drawTopic(cat, false).then((st) => {
-                  if (st.offered) {
-                    setTopic({
-                      id: st.offered.topic.id,
-                      text: st.offered.topic.text,
-                      category: st.offered.topic.category,
-                      source: "bank",
-                    });
-                  }
-                });
-              }}
-              className={`h-8 cursor-pointer rounded-pill border px-3 text-[12px] font-medium transition-colors duration-[var(--dur-fast)] ${
-                selectedCategory === cat
+              onClick={() => void handleSelectCategory("all")}
+              className={`h-8 shrink-0 cursor-pointer rounded-pill border px-3 text-[12px] font-medium transition-colors duration-[var(--dur-fast)] ${
+                selectedCategory === "all"
                   ? "border-cue bg-cue/16 text-text"
                   : "border-border bg-surface-1 text-text-muted hover:bg-surface-2 hover:text-text"
               }`}
             >
-              {cat}
+              All
             </button>
-          ))}
-        </div>
+            {rubric.categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => void handleSelectCategory(cat)}
+                className={`h-8 shrink-0 cursor-pointer rounded-pill border px-3 text-[12px] font-medium transition-colors duration-[var(--dur-fast)] ${
+                  selectedCategory === cat
+                    ? "border-cue bg-cue/16 text-text"
+                    : "border-border bg-surface-1 text-text-muted hover:bg-surface-2 hover:text-text"
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        )}
 
         <Panel className="flex flex-col gap-5 py-8">
-          <div className="text-[14px] text-text-muted">{topic.category}</div>
-          <div className="max-w-[28ch] text-[40px] font-semibold leading-[1.15] text-text">
-            {topic.text}
-          </div>
+          {topicState?.filteredPoolEmpty && !topic ? (
+            <div className="flex flex-col items-start gap-4">
+              <div className="text-[16px] text-text">
+                All {selectedCategory} topics are done in this cycle.
+              </div>
+              <Button variant="primary" onClick={() => void handleSelectCategory("all")}>
+                Show all categories
+              </Button>
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="text-[14px] text-text-muted">{topic?.category ?? ""}</span>
+                {topic?.id && (
+                  <span className="tabular-nums text-[12px] text-text-faint">{topic.id}</span>
+                )}
+                {isRepeatPreset && (
+                  <span className="rounded-pill border border-cue/60 bg-cue/16 px-2.5 py-0.5 text-[12px] font-medium text-cue">
+                    Repeat of session #{presetTopic?.repeatOfSessionNumber ?? ""}
+                  </span>
+                )}
+              </div>
 
-          {customMode && (
-            <form
-              className="flex max-w-[560px] items-center gap-2 pt-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const custom = buildCustomTopic(customInput, customCategory);
-                if (custom) {
-                  setTopic(custom);
-                  setCustomMode(false);
-                  setCustomInput("");
-                }
-              }}
-            >
-              <select
-                value={customCategory}
-                onChange={(event) => setCustomCategory(event.target.value)}
-                aria-label="Custom topic category"
-                className="h-10 rounded-control border border-border-strong bg-surface-2 px-3 text-[14px] text-text"
-              >
-                {topicCategoryOrder.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-              <input
-                autoFocus
-                type="text"
-                value={customInput}
-                onChange={(event) => setCustomInput(event.target.value)}
-                placeholder="Type your topic and press Enter"
-                className="h-10 flex-1 rounded-control border border-border-strong bg-surface-2 px-3 text-[14px] text-text placeholder:text-text-faint"
-              />
-              <Button type="submit" variant="primary" size="md">
-                Use topic
-              </Button>
-              <Button
-                variant="ghost"
-                size="md"
-                onClick={() => {
-                  setCustomMode(false);
-                  setCustomInput("");
-                }}
-              >
-                Cancel
-              </Button>
-            </form>
+              <div className="max-w-[28ch] text-[40px] font-semibold leading-[1.15] text-text">
+                {topic?.text ?? "Loading topic…"}
+              </div>
+
+              {topicState && (
+                <div className="tabular-nums text-[12px] text-text-muted">
+                  Topic bank: {topicState.done}/{topicState.total} done · cycle {topicState.cycle}
+                </div>
+              )}
+
+              {customMode && (
+                <form
+                  className="flex flex-wrap items-center gap-2 pt-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const custom = buildCustomTopic(customInput, customCategory);
+                    if (custom) {
+                      setTopic(custom);
+                      setCustomMode(false);
+                      setCustomInput("");
+                    }
+                  }}
+                >
+                  <input
+                    autoFocus
+                    type="text"
+                    value={customInput}
+                    onChange={(event) => setCustomInput(event.target.value)}
+                    placeholder="Type your topic and press Enter"
+                    className="h-10 min-w-[280px] flex-1 rounded-control border border-border-strong bg-surface-2 px-3 text-[14px] text-text placeholder:text-text-faint"
+                  />
+                  <select
+                    value={customCategory}
+                    onChange={(event) => setCustomCategory(event.target.value)}
+                    aria-label="Custom topic category"
+                    className="h-10 rounded-control border border-border-strong bg-surface-2 px-3 text-[14px] text-text"
+                  >
+                    {rubric.categories.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                  <Button type="submit" variant="primary" size="md">
+                    Use topic
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="md"
+                    onClick={() => {
+                      setCustomMode(false);
+                      setCustomInput("");
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </form>
+              )}
+
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <Button
+                  variant="primary"
+                  kbd="Enter"
+                  disabled={!topic}
+                  onClick={() => {
+                    setResearchElapsed(0);
+                    setResearchPreviewReady(false);
+                    setPhase("research");
+                  }}
+                >
+                  Start research
+                </Button>
+                {!isRepeatPreset && (
+                  <Button
+                    variant="secondary"
+                    kbd="R"
+                    disabled={skipUi.disabled}
+                    onClick={() => void handleSkipTopic()}
+                  >
+                    {skipUi.label}
+                  </Button>
+                )}
+                {!isRepeatPreset && (
+                  <Button variant="secondary" kbd="W" onClick={() => setCustomMode(true)}>
+                    Write my own
+                  </Button>
+                )}
+              </div>
+            </>
           )}
-
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            <Button
-              variant="primary"
-              kbd="Enter"
-              onClick={() => {
-                setResearchElapsed(0);
-                setResearchPreviewReady(false);
-                setPhase("research");
-              }}
-            >
-              Start research
-            </Button>
-            <Button variant="secondary" kbd="R" onClick={rerollTopic}>
-              New topic
-            </Button>
-            <Button variant="secondary" kbd="W" onClick={() => setCustomMode(true)}>
-              Write my own
-            </Button>
-          </div>
         </Panel>
       </div>
     );
@@ -710,7 +902,7 @@ export function PracticeScreen() {
   if (phase === "research") {
     const researchTimer = countdownState(
       researchElapsed,
-      thresholds.research_seconds,
+      researchLength,
       thresholds.amber_warning_seconds,
     );
 
@@ -718,8 +910,11 @@ export function PracticeScreen() {
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
-            <span className="text-[12px] font-medium text-text-muted">Research</span>
-            <h1 className="m-0 text-[20px] font-semibold text-text">{topic.text}</h1>
+            <div className="flex items-center gap-2 text-[12px] font-medium text-text-muted">
+              <span>{topic?.category}</span>
+              {topic?.id && <span className="tabular-nums text-text-faint">{topic.id}</span>}
+            </div>
+            <h1 className="m-0 text-[20px] font-semibold text-text">{topic?.text}</h1>
           </div>
           <Button
             variant="primary"
@@ -733,7 +928,7 @@ export function PracticeScreen() {
           </Button>
         </div>
 
-        <div className="grid grid-cols-[340px_1fr] items-stretch gap-6">
+        <div className="grid grid-cols-[340px_1fr] items-start gap-6">
           <div className="flex flex-col gap-4">
             <Panel className="flex flex-col gap-3">
               <TimerDisplay
@@ -743,7 +938,7 @@ export function PracticeScreen() {
               />
               <TimeBar
                 elapsedSeconds={researchElapsed}
-                targetSeconds={thresholds.research_seconds}
+                targetSeconds={researchLength}
                 phase={researchTimer.phase}
               />
               {!researchPreviewReady && (
@@ -761,18 +956,57 @@ export function PracticeScreen() {
             </div>
           </div>
 
-          <Panel className="flex flex-col">
-            <label htmlFor="research-notes" className="text-[12px] font-medium text-text-muted">
-              Research notes
-            </label>
-            <textarea
-              id="research-notes"
-              value={researchNotes}
-              onChange={(event) => setResearchNotes(event.target.value)}
-              placeholder="Notes for yourself. Hidden while you speak, saved with the session."
-              className="mt-2 min-h-[320px] flex-1 resize-none rounded-control border border-border bg-bg p-3 text-[14px] leading-[1.5] text-text placeholder:text-text-faint"
+          <div className="flex min-w-0 flex-col gap-4">
+            <Panel className="flex flex-col gap-2">
+              <label htmlFor="research-notes" className="text-[12px] font-medium text-text-muted">
+                Research notes
+              </label>
+              <textarea
+                id="research-notes"
+                value={researchNotes}
+                onChange={(event) => setResearchNotes(event.target.value)}
+                placeholder={notesPlaceholder}
+                className="min-h-[190px] w-full resize-y rounded-control border border-border bg-bg p-3 text-[14px] leading-[1.5] text-text placeholder:text-text-faint"
+              />
+              <div
+                className={`text-[12px] font-medium ${
+                  planStatus.valid ? "text-done" : "text-amber"
+                }`}
+              >
+                {planStatus.message}
+              </div>
+            </Panel>
+
+            <TechniqueCard
+              categoryRow={categoryTechniqueRow}
+              techniques={rubric.techniques.techniques}
+              collapsed={techniqueCollapsed}
+              onToggleCollapse={() => setTechniqueCollapsed((prev) => !prev)}
             />
-          </Panel>
+
+            {previousFocus && (
+              <Panel compact className="flex flex-col gap-2">
+                <div className="text-[12px] font-medium text-text-muted">Yesterday's focus</div>
+                <div className="text-[14px] text-text">{previousFocus.text}</div>
+                {previousFocus.itemIds.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {previousFocus.itemIds.map((itemId) => {
+                      const def = itemsById.get(itemId);
+                      return (
+                        <span
+                          key={itemId}
+                          className="inline-flex h-6 items-center gap-1.5 rounded-pill border border-cue/60 bg-cue/16 px-2.5 text-[12px] font-medium text-text"
+                        >
+                          <span className="tabular-nums text-cue">{itemId}</span>
+                          <span>{def?.label ?? itemId}</span>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+              </Panel>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -826,7 +1060,7 @@ export function PracticeScreen() {
             )}
 
             <div className="absolute top-4 right-4 max-w-[440px] rounded-control bg-bg/75 px-3 py-1.5 text-right text-[14px] text-text-muted">
-              {topic.text}
+              {topic?.text}
             </div>
 
             {capWarningVisible && (
@@ -927,17 +1161,11 @@ export function PracticeScreen() {
             return (
               <div key={step.key} className="flex items-center gap-3 text-[14px]">
                 <span
-                  className={`flex h-5 w-5 items-center justify-center rounded-pill text-[12px] ${
-                    doneStep
-                      ? "bg-done/20 text-done"
-                      : activeStep
-                        ? "bg-cue/20 text-cue"
-                        : "bg-surface-3 text-text-faint"
+                  className={`h-2.5 w-2.5 rounded-pill ${
+                    doneStep ? "bg-done" : activeStep ? "bg-cue" : "bg-surface-3"
                   }`}
-                >
-                  {doneStep ? "✓" : activeStep ? "•" : ""}
-                </span>
-                <span className={doneStep || activeStep ? "text-text" : "text-text-muted"}>
+                />
+                <span className={doneStep || activeStep ? "text-text" : "text-text-faint"}>
                   {step.label}
                 </span>
               </div>

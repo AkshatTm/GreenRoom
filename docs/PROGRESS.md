@@ -1,7 +1,7 @@
 # Green Room — Progress Log
 
 ## Current State
-- **Active Phase**: v3 Phase B — **Pass** (rename, logo, configs, topic bank, data migration, Migration 2)
+- **Active Phase**: v3 Phase C — **Pass** (Practice flow v3, 3-pass Review v3, new UI components)
 - **Previous Release**: `v2.0.0` (broken dev-mode installer; superseded by v3)
 
 ---
@@ -12,6 +12,24 @@
 3. **`evaluator_json.previous_focus` (SPEC 11.3)**: when there was no previous focus, `text`, `item_ids`, `done`, and `note` are all `null` (`item_ids` is `null`, not `[]`). When there was a previous focus, `done` is `"yes"`, `"partly"`, or `"no"`.
 4. **`max_topic_skips` storage (SPEC 15.6)**: Settings UI value is stored in SQLite `settings` and defaults to `config/thresholds.json` when unset; the app never edits config files on disk.
 5. **App logo (SPEC 23.1)**: `assets/brand/greenroom-icon.svg` is the single source of truth; app icons and brand assets are derived from it rather than generated from scratch.
+
+---
+
+## v3 Phase C — Practice Flow and Review v3 (**Pass**)
+
+### Changes
+- Built and exported all new v3 UI components in `src/components/ui/` using design tokens only: `PillarHeader`, `RedFlagList`, `NotesGroup` (`Alt+T` cursor timestamp insert), `TechniqueCard` (collapsible with `K`, technique tooltips), `ItemMultiSelect` (searchable 42 items, max 3), `CoverageRow`; updated `SegmentedRating` to the positive scale (`0 Missing` tally, `1 Partly` amber, `2 Strong` done; keys `0`/`1`/`2`) and `ChecklistRow` with item ID, Focus badge, and expandable What-to-check + 0/2 anchor drawer.
+- Updated `src/screens/PracticeScreen.tsx`: framing guide overlay (`G`, never recorded, default from Settings), persisted `offered_topic` surviving restarts, scrollable 10-category filter pills with empty-pool recovery, `Skip topic · N left` (`R`), custom topic with required category (`W`), `3:00` / `1:00 drill` research length, repeat session badge, live plan-line status + `TechniqueCard` (`K`) + Yesterday's focus & target items on Research, and full v3 metadata passed to `stop_recording` (cancelling before save never consumes the topic).
+- Updated `src/screens/ReviewScreen.tsx` and `src/components/ShortcutsDialog.tsx`: pillar-grouped 42 items with single-row expand (`D` or click), Focus target badges, `RedFlagList` (with `Space` toggle and read-only automatic rows for `RF-C4`/`RF-C5`), `NotesGroup` (`Alt+T`), global `Alt+P` play/pause and `Alt+←`/`Alt+→` 5 s seek, `←`/`→` 5 s seek outside text boxes, pinned header/footer, read-only lock after Pass 3 reveal, and `Yes` / `Partly` / `No` / `Skipped` focus check.
+- Added `src/lib/review-helpers.ts` and `src/tests/review-ui.test.ts` (positive rating colours, pillar grouping, timestamp insertion, skip button state, plan-line status, full 3-pass 42-item + red flags + pillar notes roundtrip & lock).
+
+### Verification & Gate Evidence
+- `npm run test`: 68/68 passed (`vitest run`)
+- `npm run typecheck`: clean (`tsc --noEmit`)
+- `npm run lint`: clean (`eslint src`)
+- `cargo test --manifest-path src-tauri/Cargo.toml`: 36/36 passed
+- `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`: clean
+- `uv run --group dev pytest tests` (in `asr/`): 4/4 passed
 
 ---
 

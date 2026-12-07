@@ -14,10 +14,12 @@ const groups = [
     ],
   },
   {
-    title: "Topic & Research",
+    title: "Device check, Topic & Research",
     items: [
-      { keys: ["R"], label: "Pick a new topic" },
+      { keys: ["G"], label: "Toggle framing guide during device check" },
+      { keys: ["R"], label: "Skip to another topic from the bank" },
       { keys: ["W"], label: "Write your own topic" },
+      { keys: ["K"], label: "Show or hide the technique guide card" },
       { keys: ["S"], label: "Start speaking now during research" },
       { keys: ["Esc"], label: "Cancel count-in back to research" },
     ],
@@ -34,10 +36,14 @@ const groups = [
   {
     title: "Review",
     items: [
-      { keys: ["Space"], label: "Play or pause recording" },
+      { keys: ["Alt", "P"], label: "Play or pause from anywhere (including text boxes)" },
+      { keys: ["Space"], label: "Play or pause (or toggle focused red flag)" },
       { keys: ["←", "→"], label: "Seek backward or forward 5 seconds" },
+      { keys: ["Alt", "←", "→"], label: "Seek 5 seconds from anywhere (including text boxes)" },
       { keys: ["↑", "↓"], label: "Move between checklist items" },
-      { keys: ["0", "1", "2"], label: "Rate item Never, Sometimes, or Often" },
+      { keys: ["0", "1", "2"], label: "Rate item Missing, Partly, or Strong" },
+      { keys: ["D"], label: "Expand or collapse focused item details" },
+      { keys: ["Alt", "T"], label: "Insert [m:ss] timestamp inside a notes box" },
     ],
   },
 ];
@@ -54,7 +60,7 @@ export function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps) {
         </Button>
       }
     >
-      <div className="flex flex-col gap-4">
+      <div className="flex max-h-[65vh] flex-col gap-4 overflow-y-auto pr-1">
         {groups.map((group) => (
           <div key={group.title}>
             <div className="mb-1.5 text-[12px] font-medium text-text-muted">

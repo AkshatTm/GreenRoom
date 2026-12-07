@@ -779,7 +779,7 @@ export const mockApi: GreenRoomApi = {
     ];
     for (const stage of stages) {
       if (onStage) onStage({ stage });
-      await new Promise((r) => window.setTimeout(r, 120));
+      await new Promise((r) => globalThis.setTimeout(r, 120));
     }
     const nextNumber = Math.max(0, ...Array.from(sessions.values()).map((s) => s.sessionNumber)) + 1;
     const id = `mock-session-${nextNumber}`;
@@ -885,7 +885,7 @@ export const mockApi: GreenRoomApi = {
       cpuFallbackNotice: false,
     });
 
-    window.setTimeout(() => {
+    globalThis.setTimeout(() => {
       const current = sessions.get(id);
       if (!current) return;
       current.status = current.focusDone ? "reviewed" : "processed";
