@@ -1,50 +1,401 @@
 {
+  "scheme_version": 1,
+  "scale": [
+    { "value": 0, "label": "Missing" },
+    { "value": 1, "label": "Partly" },
+    { "value": 2, "label": "Strong" }
+  ],
+  "pillars": [
+    { "id": "queen", "label": "Queen — Delivery", "icon": "👸" },
+    { "id": "prince", "label": "Prince — Body language", "icon": "🤴" },
+    { "id": "princess", "label": "Princess — Audience engagement", "icon": "👧" }
+  ],
   "passes": [
     {
       "pass": "audio",
-      "checklist": "A",
       "title": "Pass 1 — Audio only",
+      "instruction": "Listen with the screen covered or the waveform view. Judge only what you hear.",
       "items": [
-        { "id": "A1", "label": "Stutter / restarting sentences" },
-        { "id": "A2", "label": "Filler sounds (um, uh)" },
-        { "id": "A3", "label": "Filler words (like, so, basically, actually)" },
-        { "id": "A4", "label": "Too fast" },
-        { "id": "A5", "label": "Too slow" },
-        { "id": "A6", "label": "Monotone voice" },
-        { "id": "A7", "label": "Voice trails off at the end of sentences" },
-        { "id": "A8", "label": "Long awkward pauses" },
-        { "id": "A9", "label": "Unclear pronunciation / mumbling" },
-        { "id": "A10", "label": "Too quiet / volume drops" }
-      ]
+        {
+          "id": "A1",
+          "pillar": "queen",
+          "label": "Comfortable pace",
+          "check": "Speed lets a listener follow every idea without effort (roughly 130–160 words per minute).",
+          "anchor_0": "Rushed or dragging for most of the talk.",
+          "anchor_2": "Steady, easy-to-follow speed throughout."
+        },
+        {
+          "id": "A2",
+          "pillar": "queen",
+          "label": "Pace variation",
+          "check": "Slows down for key ideas, numbers and the stance; moves faster through light context or stories.",
+          "anchor_0": "One speed from start to end.",
+          "anchor_2": "Speed clearly changes with the importance of what is said."
+        },
+        {
+          "id": "A3",
+          "pillar": "queen",
+          "label": "Volume and projection",
+          "check": "Strong, steady voice that would reach the back of a classroom; no fading.",
+          "anchor_0": "Quiet, or volume drops often.",
+          "anchor_2": "Projected and steady at every point."
+        },
+        {
+          "id": "A4",
+          "pillar": "queen",
+          "label": "Vocal variety",
+          "check": "Pitch rises and falls with meaning; statements end low, not with a questioning rise (uptalk).",
+          "anchor_0": "Flat monotone or constant uptalk.",
+          "anchor_2": "Natural, expressive melody throughout."
+        },
+        {
+          "id": "A5",
+          "pillar": "queen",
+          "label": "Emphasis on key words",
+          "check": "Stresses the words that carry the argument: numbers, contrasts, the stance, the takeaway.",
+          "anchor_0": "Every word weighted the same.",
+          "anchor_2": "Key words clearly punched in most sentences."
+        },
+        {
+          "id": "A6",
+          "pillar": "queen",
+          "label": "Purposeful pauses",
+          "check": "Deliberate 1–2 s pauses before or after key points; silence used instead of fillers while thinking.",
+          "anchor_0": "No pauses, or only dead pauses from losing track.",
+          "anchor_2": "Pauses are placed on purpose and add weight."
+        },
+        {
+          "id": "A7",
+          "pillar": "queen",
+          "label": "No filler sounds",
+          "check": "um, uh, er, hmm.",
+          "anchor_0": "Heard in most sentences.",
+          "anchor_2": "Rare — about one a minute or fewer."
+        },
+        {
+          "id": "A8",
+          "pillar": "queen",
+          "label": "No crutch words",
+          "check": "like, so, basically, actually, you know, right, okay used as filler rather than with meaning.",
+          "anchor_0": "A crutch word in most sentences.",
+          "anchor_2": "Rare; used only with real meaning."
+        },
+        {
+          "id": "A9",
+          "pillar": "queen",
+          "label": "Clean sentences",
+          "check": "No stutters, restarts, false starts or repeated words.",
+          "anchor_0": "Frequent restarts make sentences hard to follow.",
+          "anchor_2": "Almost every sentence starts once and finishes."
+        },
+        {
+          "id": "A10",
+          "pillar": "queen",
+          "label": "Clear articulation",
+          "check": "Every word clear, word endings pronounced, no mumbling or swallowed syllables.",
+          "anchor_0": "Several words had to be replayed to understand.",
+          "anchor_2": "Every word understood the first time."
+        },
+        {
+          "id": "A11",
+          "pillar": "queen",
+          "label": "Confident sentence endings",
+          "check": "Sentences finish fully with a settled downward tone; the voice does not trail off into 'and… so…'.",
+          "anchor_0": "Most sentences fade or trail off.",
+          "anchor_2": "Sentences land cleanly."
+        },
+        {
+          "id": "A12",
+          "pillar": "queen",
+          "label": "Conviction and emotion",
+          "check": "Sounds like I believe what I say, and the tone suits the topic (serious, hopeful, concerned, light).",
+          "anchor_0": "Sounds like reading a list, no feeling.",
+          "anchor_2": "Conviction and fitting emotion throughout."
+        },
+        {
+          "id": "A13",
+          "pillar": "queen",
+          "label": "Breath control",
+          "check": "No gasping, no running out of breath mid-sentence, no audible rushed breathing.",
+          "anchor_0": "Often out of breath or squeezing sentences out.",
+          "anchor_2": "Relaxed breathing, full sentences."
+        },
+        {
+          "id": "A14",
+          "pillar": "princess",
+          "label": "Talking to the listener",
+          "check": "Uses 'you', 'we', 'let's', 'imagine'; sounds like a conversation, not a recitation.",
+          "anchor_0": "Impersonal, recited.",
+          "anchor_2": "Clearly speaking to someone throughout."
+        },
+        {
+          "id": "A15",
+          "pillar": "princess",
+          "label": "Hooks and questions",
+          "check": "Rhetorical questions, a surprising fact, a short story or an 'imagine…' moment that makes the listener think.",
+          "anchor_0": "None.",
+          "anchor_2": "At least two well-placed hooks, one of them in the opening."
+        },
+        {
+          "id": "A16",
+          "pillar": "princess",
+          "label": "Respect for other views",
+          "check": "States the opposing view fairly before answering it ('Many argue X, and that concern is valid because… however…'); measured language on sensitive topics.",
+          "anchor_0": "Dismissive, sweeping or one-sided; mocks the other side.",
+          "anchor_2": "The other side is stated fairly and answered calmly."
+        },
+        {
+          "id": "A17",
+          "pillar": "princess",
+          "label": "Relatable examples",
+          "check": "Examples and analogies the audience knows from daily life, campus life or the Indian context.",
+          "anchor_0": "Only abstract statements.",
+          "anchor_2": "At least two examples that would make a listener nod."
+        }
+      ],
+      "red_flags": [
+        { "id": "RF-A1", "label": "Apologised or undercut myself ('sorry', 'I'm not sure but…')", "auto": null },
+        { "id": "RF-A2", "label": "Opened with 'So, my topic is…' or a filler", "auto": null },
+        { "id": "RF-A3", "label": "Ended with 'that's it', 'yeah' or a bare 'thank you' instead of a conclusion", "auto": null },
+        { "id": "RF-A4", "label": "Blanked for more than 3 seconds", "auto": null },
+        { "id": "RF-A5", "label": "Used slang or casual words ('stuff', 'kinda', 'bro', 'whatever')", "auto": null },
+        { "id": "RF-A6", "label": "Stated a fact or number I am not sure is correct", "auto": null },
+        { "id": "RF-A7", "label": "Sounded like reading from notes", "auto": null }
+      ],
+      "notes": ["queen", "princess"]
     },
     {
       "pass": "video",
-      "checklist": "B",
       "title": "Pass 2 — Video only",
+      "instruction": "Watch muted. Judge only what you see. Optionally watch once at 1.25× to spot repeated habits faster.",
       "items": [
-        { "id": "B1", "label": "No eye contact with the camera" },
-        { "id": "B2", "label": "No hand movement / hands hidden" },
-        { "id": "B3", "label": "Too much / distracting hand movement" },
-        { "id": "B4", "label": "Fidgeting (face, hair, objects)" },
-        { "id": "B5", "label": "Stiff or slouched posture" },
-        { "id": "B6", "label": "Swaying / rocking" },
-        { "id": "B7", "label": "Looking down or away at the end of sentences" },
-        { "id": "B8", "label": "Blank or tense facial expression" },
-        { "id": "B9", "label": "Nervous smile / laugh" }
-      ]
+        {
+          "id": "B1",
+          "pillar": "prince",
+          "label": "Grounded posture",
+          "check": "Upright spine, shoulders back and relaxed, head level, chin parallel to the floor.",
+          "anchor_0": "Slouched, leaning or head tilted down for most of the talk.",
+          "anchor_2": "Upright and relaxed throughout."
+        },
+        {
+          "id": "B2",
+          "pillar": "prince",
+          "label": "Still base",
+          "check": "No swaying, rocking, shifting weight or chair swivelling.",
+          "anchor_0": "Constant movement.",
+          "anchor_2": "Base stays still; movement comes only from purposeful gestures."
+        },
+        {
+          "id": "B3",
+          "pillar": "prince",
+          "label": "Gestures used",
+          "check": "Hands visible in frame and active; not hidden, clasped, in pockets or locked on the desk.",
+          "anchor_0": "Hands hidden or frozen the whole time.",
+          "anchor_2": "Hands visible and used regularly."
+        },
+        {
+          "id": "B4",
+          "pillar": "prince",
+          "label": "Purposeful gestures",
+          "check": "Gestures show meaning: counting points on fingers, showing size, contrasting left and right, pointing to self or audience.",
+          "anchor_0": "Random or repetitive movement with no meaning.",
+          "anchor_2": "Most gestures illustrate the words."
+        },
+        {
+          "id": "B5",
+          "pillar": "prince",
+          "label": "Controlled, open gestures",
+          "check": "Open palms, inside the gesture box (shoulders to waist, within frame), returning to a neutral rest; no flailing or single repeated chopping motion.",
+          "anchor_0": "Closed, cramped or wild gestures.",
+          "anchor_2": "Open, varied and controlled."
+        },
+        {
+          "id": "B6",
+          "pillar": "prince",
+          "label": "Eye contact with the audience",
+          "check": "Eyes on the lens for most of the talk. The lens is the audience; in a real GD this becomes a 180° sweep across every member.",
+          "anchor_0": "Mostly looking at the screen, notes, ceiling or floor.",
+          "anchor_2": "On the lens about 80% of the time."
+        },
+        {
+          "id": "B7",
+          "pillar": "prince",
+          "label": "Eye contact at key moments",
+          "check": "Looks at the lens at sentence ends and on key points; thinking glances are brief and come back.",
+          "anchor_0": "Looks away or down when finishing sentences.",
+          "anchor_2": "Holds the lens on every key point and sentence end."
+        },
+        {
+          "id": "B8",
+          "pillar": "prince",
+          "label": "Expressive face",
+          "check": "Expression matches the content: concern on problems, brightness on solutions, raised brows on questions.",
+          "anchor_0": "Blank, frozen or tense face.",
+          "anchor_2": "Face clearly mirrors the message."
+        },
+        {
+          "id": "B9",
+          "pillar": "prince",
+          "label": "Genuine smile",
+          "check": "Natural smile at the opening, closing and light moments; no nervous smile or laugh on serious points.",
+          "anchor_0": "No smile at all, or nervous laughter.",
+          "anchor_2": "Warm, well-placed smiles."
+        },
+        {
+          "id": "B10",
+          "pillar": "prince",
+          "label": "No nervous habits",
+          "check": "No touching face, hair, neck or nose; no lip biting or licking; no adjusting glasses or clothes; no playing with objects.",
+          "anchor_0": "Repeated habits throughout.",
+          "anchor_2": "None seen."
+        },
+        {
+          "id": "B11",
+          "pillar": "prince",
+          "label": "Steady head",
+          "check": "Natural nods that support points; no constant bobbing, tilting or jerky movement.",
+          "anchor_0": "Distracting head movement.",
+          "anchor_2": "Calm and purposeful."
+        },
+        {
+          "id": "B12",
+          "pillar": "prince",
+          "label": "Composed start and finish",
+          "check": "Settled for 1–2 s with eye contact before the first word; holds eye contact 1–2 s after the last word before moving.",
+          "anchor_0": "Starts mid-movement; looks away or reaches for stop instantly.",
+          "anchor_2": "Clean, composed start and finish."
+        },
+        {
+          "id": "B13",
+          "pillar": "prince",
+          "label": "Relaxed body",
+          "check": "No visible tension in the jaw, shoulders or hands; breathing not visible as raised shoulders.",
+          "anchor_0": "Visibly tense or stiff.",
+          "anchor_2": "Relaxed and at ease."
+        },
+        {
+          "id": "B14",
+          "pillar": "princess",
+          "label": "Open, inviting presence",
+          "check": "Body open toward the camera, slight lean in on important points; looks like talking with someone, not sitting an exam.",
+          "anchor_0": "Closed, guarded or distant.",
+          "anchor_2": "Open and inviting throughout."
+        }
+      ],
+      "red_flags": [
+        { "id": "RF-B1", "label": "Looked at notes or the screen for long stretches", "auto": null },
+        { "id": "RF-B2", "label": "Touched face, hair or neck", "auto": null },
+        { "id": "RF-B3", "label": "Hands out of frame for most of the take", "auto": null },
+        { "id": "RF-B4", "label": "Nervous laugh or smile on a serious point", "auto": null },
+        { "id": "RF-B5", "label": "Looked away or reached for stop instantly at the end", "auto": null },
+        { "id": "RF-B6", "label": "Frowned, smirked or rolled eyes at my own point", "auto": null },
+        { "id": "RF-B7", "label": "Poor framing or lighting (face dark, head or hands cut off)", "auto": null }
+      ],
+      "notes": ["prince", "princess"]
     },
     {
       "pass": "both",
-      "checklist": "C",
       "title": "Pass 3 — Both",
+      "instruction": "Watch normally. Judge how voice, face and body work together, and how the talk feels as a whole.",
       "items": [
-        { "id": "C1", "label": "Energy doesn't match the words" },
-        { "id": "C2", "label": "Weak or slow opening" },
-        { "id": "C3", "label": "Rushed or missing conclusion" },
-        { "id": "C4", "label": "Point unclear / rambling" },
-        { "id": "C5", "label": "Didn't sound confident" },
-        { "id": "C6", "label": "Repeated the same point" }
-      ]
+        {
+          "id": "C1",
+          "pillar": "queen",
+          "label": "Voice and face agree",
+          "check": "The emotion in the voice matches the face: serious words with a serious face, hopeful words with brightness.",
+          "anchor_0": "Frequent mismatch (smiling while describing a problem, flat face on a passionate line).",
+          "anchor_2": "Consistently aligned."
+        },
+        {
+          "id": "C2",
+          "pillar": "prince",
+          "label": "Gestures land on the words",
+          "check": "Each gesture hits the stressed word, not before or after it.",
+          "anchor_0": "Gestures out of sync or late.",
+          "anchor_2": "Gestures and vocal emphasis land together."
+        },
+        {
+          "id": "C3",
+          "pillar": "prince",
+          "label": "Still during pauses",
+          "check": "During pauses the body stays still and the eyes stay on the lens.",
+          "anchor_0": "Fidgets or looks away in pauses.",
+          "anchor_2": "Pauses look calm and deliberate."
+        },
+        {
+          "id": "C4",
+          "pillar": "princess",
+          "label": "Opening impact",
+          "check": "First 15 s: a hook, a confident voice and eye contact; no 'So, um, my topic is…'.",
+          "anchor_0": "Weak, apologetic or filler-led start.",
+          "anchor_2": "The first 15 s would make a listener stop and pay attention."
+        },
+        {
+          "id": "C5",
+          "pillar": "princess",
+          "label": "Closing impact",
+          "check": "Last 15 s: a clear takeaway, slower pace, eye contact held; no 'yeah, that's it' or trailing off.",
+          "anchor_0": "Fizzles out.",
+          "anchor_2": "Ends on a strong, memorable line."
+        },
+        {
+          "id": "C6",
+          "pillar": "queen",
+          "label": "Sustained energy",
+          "check": "Energy in minutes 4–5 is at least as high as in minute 1.",
+          "anchor_0": "Clear fade in the second half.",
+          "anchor_2": "Energy held or built to the end."
+        },
+        {
+          "id": "C7",
+          "pillar": "queen",
+          "label": "Recovery from slips",
+          "check": "After a blank or stumble: pause, breathe, rephrase and continue; no apology, nervous laugh or visible panic.",
+          "anchor_0": "Visible panic, apologised or lost the thread.",
+          "anchor_2": "Slips handled so smoothly they are hard to spot, or no slips."
+        },
+        {
+          "id": "C8",
+          "pillar": "prince",
+          "label": "Confident presence",
+          "check": "Overall I look and sound like I believe my view and own the space.",
+          "anchor_0": "Looks unsure, small or hesitant.",
+          "anchor_2": "Calm, assured presence throughout."
+        },
+        {
+          "id": "C9",
+          "pillar": "princess",
+          "label": "Listener would stay",
+          "check": "Honest test: as a listener, would I have stayed engaged for all five minutes?",
+          "anchor_0": "Would have tuned out within 2 minutes.",
+          "anchor_2": "Engaged to the end."
+        },
+        {
+          "id": "C10",
+          "pillar": "princess",
+          "label": "Audience feels heard",
+          "check": "Anticipates the listener's thoughts ('you might be thinking…', 'if you're a student…') and makes their view feel valued.",
+          "anchor_0": "Never acknowledges the listener's perspective.",
+          "anchor_2": "Does it at least twice, naturally."
+        },
+        {
+          "id": "C11",
+          "pillar": "princess",
+          "label": "Poise on sensitive points",
+          "check": "On the most contested claim, voice, face and words stay measured and respectful while still taking a clear stand.",
+          "anchor_0": "Heated, defensive or sarcastic, or avoids taking any stand.",
+          "anchor_2": "A clear stand delivered with calm, professional poise."
+        }
+      ],
+      "red_flags": [
+        { "id": "RF-C1", "label": "Lost my train of thought", "auto": null },
+        { "id": "RF-C2", "label": "Contradicted my own stance", "auto": null },
+        { "id": "RF-C3", "label": "Repeated the same point", "auto": null },
+        { "id": "RF-C4", "label": "Ran out of content before 4:00", "auto": "speaking_under" },
+        { "id": "RF-C5", "label": "Went past 5:30", "auto": "speaking_over" },
+        { "id": "RF-C6", "label": "Made a personal or sweeping remark about a group on a sensitive topic", "auto": null }
+      ],
+      "notes": ["queen", "prince", "princess", "general"]
     }
   ]
 }

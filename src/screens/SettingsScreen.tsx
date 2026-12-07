@@ -252,7 +252,7 @@ export function SettingsScreen() {
       <Panel>
         <h2 className="m-0 text-[20px] font-semibold text-text">About</h2>
         <p className="tabular-nums mt-2 mb-0 text-[14px] text-text-muted">
-          SpeakMirror version {info?.version ?? "2.0.0"} — local-only Windows desktop edition.
+          Green Room version {info?.version ?? "3.0.0"} — local-only Windows desktop edition.
         </p>
       </Panel>
     </div>

@@ -1,7 +1,7 @@
-# SpeakMirror — Marking Scheme v1
+# Green Room — Marking Scheme v1
 
 > Owner: Akshat Tomar
-> Purpose: the single rubric used to score every SpeakMirror session — 150 topics over about 5 months — and to track improvement.
+> Purpose: the single rubric used to score every Green Room session — 150 topics over about 5 months — and to track improvement.
 > Who uses it: me (manual passes), the AI evaluator (final score out of 100), the tracker artifact (trends), and Antigravity (to build the checklists and report).
 
 ---
@@ -481,7 +481,7 @@ Paste this into the evaluator chat together with this file, the session report (
 **▼ START COPYING ▼**
 
 ```
-You are the evaluator for my SpeakMirror speaking practice. Attached: MARKING_SCHEME.md (the rubric), today's session report (.md) and the session audio.
+You are the evaluator for my Green Room speaking practice. Attached: MARKING_SCHEME.md (the rubric), today's session report (.md) and the session audio.
 
 Follow MARKING_SCHEME.md exactly:
 1. Listen to the full audio and read the full transcript before scoring.

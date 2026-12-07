@@ -1,0 +1,137 @@
+{
+  "scheme_version": 1,
+  "techniques": [
+    {
+      "id": "KWA",
+      "stands_for": "Keyword Approach",
+      "best_for": "Opening any topic; essential for abstract topics, proverbs and loaded terms (e.g. \"delimitation\", \"freebies\")",
+      "done_right": "Picks the 1–3 keywords of the topic, defines or interprets each one in plain words, then builds the stance from them",
+      "misuse": "Skipped entirely, or defines words with dictionary lines that lead nowhere"
+    },
+    {
+      "id": "SPELT",
+      "stands_for": "Social, Political, Economic, Legal, Technological",
+      "best_for": "Policy, current affairs, technology and business issues",
+      "done_right": "At least 3 lenses, each with a claim plus a reason or example; lenses chosen for relevance, not forced",
+      "misuse": "Lists all five labels with one shallow line each; recites \"S stands for social\""
+    },
+    {
+      "id": "SCAMPER",
+      "stands_for": "Substitute, Combine, Adapt, Modify (magnify/minify), Put to another use, Eliminate, Reverse/Rearrange",
+      "best_for": "Solution-oriented and creative angles: innovation, business problems, abstract topics, \"how to fix X\"",
+      "done_right": "At least 2 operators producing concrete, original ideas or solutions",
+      "misuse": "Names operators without producing a real idea"
+    },
+    {
+      "id": "POPBEANS",
+      "stands_for": "Person, Object, Places, Beliefs, Events, Actions, Nature, Science",
+      "best_for": "Abstract topics (Blue, Zero, Mirror) and proverbs, to generate varied angles fast",
+      "done_right": "At least 3 lenses giving distinct ideas that connect back to one central interpretation",
+      "misuse": "Jumps between unrelated lenses with no common thread"
+    },
+    {
+      "id": "VAP",
+      "stands_for": "Viewpoint of Affected Parties",
+      "best_for": "Any issue with winners and losers: politics, social, education, business, environment",
+      "done_right": "At least 3 stakeholder groups, including at least one that loses; shows how each is affected before taking a stand",
+      "misuse": "Only the speaker's own group considered; stakeholders named but not analysed"
+    },
+    {
+      "id": "PEEP",
+      "stands_for": "Point, Explain, Example, Point rephrased",
+      "best_for": "Structuring every main point, in any topic",
+      "done_right": "Each main point has all four parts; the rephrased point links back to the stance",
+      "misuse": "Points without examples, or examples without a point"
+    },
+    {
+      "id": "STARL",
+      "stands_for": "Situation, Task, Action, Result, Learning",
+      "best_for": "Personal evidence: interview opinion topics, education, social topics, proverbs",
+      "done_right": "All five parts, short Situation, specific Action, measurable Result, explicit Learning tied to the topic",
+      "misuse": "Long story, no Result or no Learning, or the story does not prove the point"
+    }
+  ],
+  "categories": [
+    {
+      "category": "Interview",
+      "opening": "Direct stance in one line",
+      "body_primary": "VAP",
+      "body_secondary": "SPELT (T, E)",
+      "points": "PEEP",
+      "note": "Use one STARL from your own projects or experience as an example; panels want your reasoning"
+    },
+    {
+      "category": "Technology",
+      "opening": "KWA",
+      "body_primary": "SPELT",
+      "body_secondary": "VAP",
+      "points": "PEEP",
+      "note": "Always cover the Legal/ethical lens for AI, privacy and platform topics"
+    },
+    {
+      "category": "Current affairs",
+      "opening": "KWA (context: what is happening and why now)",
+      "body_primary": "SPELT",
+      "body_secondary": "VAP",
+      "points": "PEEP",
+      "note": "Use dates and numbers only if you are sure of them (else tick RF-A6)"
+    },
+    {
+      "category": "Politics & governance",
+      "opening": "KWA (define the term neutrally)",
+      "body_primary": "VAP",
+      "body_secondary": "SPELT (P, L, S)",
+      "points": "PEEP",
+      "note": "Take a clear but conditional stance; argue from principles and evidence, never from party lines"
+    },
+    {
+      "category": "Environment & nature",
+      "opening": "KWA",
+      "body_primary": "SPELT",
+      "body_secondary": "VAP + SCAMPER for solutions",
+      "points": "PEEP",
+      "note": "End with a concrete way forward"
+    },
+    {
+      "category": "Social",
+      "opening": "KWA",
+      "body_primary": "VAP",
+      "body_secondary": "SPELT (S, L, E)",
+      "points": "PEEP",
+      "note": "One STARL or lived example adds credibility; keep it respectful"
+    },
+    {
+      "category": "Business & economy",
+      "opening": "KWA",
+      "body_primary": "SPELT (E, T, L)",
+      "body_secondary": "VAP (employees, employers, consumers, government)",
+      "points": "PEEP",
+      "note": "SCAMPER works well for \"how should companies respond\""
+    },
+    {
+      "category": "Education & youth",
+      "opening": "KWA",
+      "body_primary": "VAP (students, parents, teachers, employers)",
+      "body_secondary": "SPELT",
+      "points": "PEEP",
+      "note": "STARL from your own college experience is strong evidence"
+    },
+    {
+      "category": "Abstract",
+      "opening": "KWA (literal + symbolic meanings)",
+      "body_primary": "POPBEANS",
+      "body_secondary": "SCAMPER",
+      "points": "PEEP",
+      "note": "Pick one central interpretation and connect every lens back to it"
+    },
+    {
+      "category": "Proverbs & philosophy",
+      "opening": "KWA (literal → metaphorical meaning)",
+      "body_primary": "POPBEANS or STARL examples",
+      "body_secondary": "VAP",
+      "points": "PEEP",
+      "note": "Always include when the proverb fails — that is where insight scores come from"
+    }
+  ],
+  "layering_rule": "KWA (opening) → one or two body frameworks (SPELT / VAP / POPBEANS / SCAMPER) → PEEP for every point → optional STARL as one example → conclusion"
+}

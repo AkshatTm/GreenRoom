@@ -1,45 +1,51 @@
 import { describe, expect, it } from "vitest";
-import { buildCustomTopic, filterTopicsByRecent, flattenTopics, pickTopic } from "@/lib/topics";
+import { allTopics, buildCustomTopic, isValidCategory, parsePlanLine } from "@/lib/topics";
 
-const topics = flattenTopics([
-  { id: "a", label: "Alpha", topics: ["one", "two", "three"] },
-  { id: "b", label: "Beta", topics: ["four"] },
-]);
-
-describe("topics", () => {
-  it("flattens topics with their category labels", () => {
-    expect(topics).toHaveLength(4);
-    expect(topics[3]).toEqual({ text: "four", category: "Beta" });
+describe("topics and plan line", () => {
+  it("loads the 150-topic bank", () => {
+    expect(allTopics()).toHaveLength(150);
+    expect(allTopics()[0].id).toBe("t001");
+    expect(allTopics()[149].id).toBe("t150");
   });
 
-  it("picks by the random value", () => {
-    expect(pickTopic(topics, null, () => 0).text).toBe("one");
-    expect(pickTopic(topics, null, () => 0.99).text).toBe("four");
+  it("builds custom topics with a required valid category", () => {
+    expect(buildCustomTopic("  my topic  ", "Technology")).toEqual({
+      id: null,
+      text: "my topic",
+      category: "Technology",
+      source: "custom",
+    });
+    expect(buildCustomTopic("   ", "Technology")).toBeNull();
+    expect(buildCustomTopic("my topic", "Unknown")).toBeNull();
+    expect(isValidCategory("Interview")).toBe(true);
+    expect(isValidCategory("Custom")).toBe(false);
   });
 
-  it("never rerolls to the current topic", () => {
-    for (let step = 0; step < 20; step += 1) {
-      const next = pickTopic(topics, topics[0], () => step / 20);
-      expect(next.text).not.toBe("one");
-    }
+  it("parses valid plan lines with unicode and ascii arrows", () => {
+    const parsed = parsePlanLine(
+      "\nPlan: KWA → SPELT + VAP → PEEP | Stance: Cap population impact.\nBody notes",
+    );
+    expect(parsed.planLine).toBe(
+      "Plan: KWA → SPELT + VAP → PEEP | Stance: Cap population impact.",
+    );
+    expect(parsed.stance).toBe("Cap population impact.");
+    expect(parsed.plannedTechniques).toEqual(["KWA", "SPELT", "VAP", "PEEP"]);
+
+    const ascii = parsePlanLine("plan: kwa -> starl -> kwa | stance: Short stance");
+    expect(ascii.plannedTechniques).toEqual(["KWA", "STARL"]);
+    expect(ascii.stance).toBe("Short stance");
   });
 
-  it("returns the only topic when there is no alternative", () => {
-    expect(pickTopic([topics[0]], topics[0], () => 0.5).text).toBe("one");
-  });
-
-  it("excludes topics used recently unless all are used", () => {
-    const filtered = filterTopicsByRecent(topics, ["one", "FOUR"]);
-    expect(filtered.map((t) => t.text)).toEqual(["two", "three"]);
-    const fallback = filterTopicsByRecent(topics, ["one", "two", "three", "four"]);
-    expect(fallback).toHaveLength(4);
-  });
-
-  it("builds custom topics from trimmed text", () => {
-    expect(buildCustomTopic("  my topic  ")).toEqual({ text: "my topic", category: "Custom" });
-  });
-
-  it("rejects empty custom topics", () => {
-    expect(buildCustomTopic("   ")).toBeNull();
+  it("returns empty parsed plan when stance or format is missing", () => {
+    expect(parsePlanLine("Plan: KWA -> VAP")).toEqual({
+      planLine: null,
+      stance: null,
+      plannedTechniques: [],
+    });
+    expect(parsePlanLine("Just some bullet notes")).toEqual({
+      planLine: null,
+      stance: null,
+      plannedTechniques: [],
+    });
   });
 });

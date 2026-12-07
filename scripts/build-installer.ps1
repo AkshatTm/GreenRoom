@@ -45,7 +45,7 @@ if (-not (Test-Path $makensis)) {
 
 $outDir = Join-Path $repoRoot "dist\release"
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
-$installerPath = Join-Path $outDir "SpeakMirror_2.0.0_x64-setup.exe"
+$installerPath = Join-Path $outDir "GreenRoom_3.0.0_x64-setup.exe"
 $nsiScript = Join-Path $repoRoot "src-tauri\installer.nsi"
 
 & $makensis "/DOUT_FILE=$installerPath" $nsiScript
@@ -55,7 +55,7 @@ if ($LASTEXITCODE -ne 0) {
 
 $hash = (Get-FileHash -Path $installerPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $shaFile = Join-Path $outDir "SHA256SUMS.txt"
-"$hash  SpeakMirror_2.0.0_x64-setup.exe" | Set-Content -Path $shaFile -Encoding Ascii
+"$hash  GreenRoom_3.0.0_x64-setup.exe" | Set-Content -Path $shaFile -Encoding Ascii
 
 Write-Host "Built installer: $installerPath"
 Write-Host "SHA-256: $hash"

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
+import brandIconUrl from "@brand/greenroom-icon.svg";
 import { api, type AsrSetupEvent } from "@/api";
 import { useAppContext } from "@/components/AppContext";
 import { Button, Panel } from "@/components/ui";
@@ -102,11 +103,20 @@ export function SetupScreen() {
   return (
     <div className="flex max-w-[720px] flex-col gap-6">
       <div>
-        <h1 className="m-0 text-[28px] font-semibold leading-tight text-text">
-          Set up offline transcription
-        </h1>
+        <div className="flex items-center gap-3">
+          <img
+            src={brandIconUrl}
+            alt=""
+            width={32}
+            height={32}
+            className="h-8 w-8 shrink-0 rounded-[7px]"
+          />
+          <h1 className="m-0 text-[28px] font-semibold leading-tight text-text">
+            Set up offline transcription
+          </h1>
+        </div>
         <p className="mt-2 mb-0 text-[14px] text-text-muted">
-          SpeakMirror downloads the Python transcription environment and CrisperWhisper once. After
+          Green Room downloads the Python transcription environment and CrisperWhisper once. After
           setup, everything runs offline on your machine.
         </p>
       </div>
@@ -165,7 +175,7 @@ export function SetupScreen() {
           </Button>
           {done ? (
             <Button variant="primary" onClick={() => navigate("/")}>
-              Open SpeakMirror
+              Open Green Room
             </Button>
           ) : (
             <Button variant="primary" loading={running} onClick={() => void handleRun()}>

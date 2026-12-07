@@ -255,7 +255,7 @@ export function ReviewScreen() {
     }
     setSaving(true);
     try {
-      const updated = await api.saveReview(id, activeTab, ratings, notes);
+      const updated = await api.saveReview(id, activeTab, ratings, [], {});
       setSession(updated);
       showToast(activeTab === "both" ? "Results revealed" : "Pass saved");
       const next = nextStep(

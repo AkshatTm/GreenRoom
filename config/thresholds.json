@@ -1,13 +1,18 @@
 {
   "research_seconds": 180,
+  "research_seconds_options": [180, 60],
   "target_seconds": 300,
   "count_in_seconds": 3,
   "amber_warning_seconds": 30,
   "long_pause_seconds": 2.0,
+  "pauses_over_seconds": 3.0,
   "segment_gap_seconds": 0.8,
   "max_recording_seconds": 600,
   "recording_cap_warning_seconds": 60,
   "playback_speeds": [0.75, 1, 1.25],
   "seek_step_seconds": 5,
-  "trend_sessions": 7
+  "trend_sessions": 7,
+  "max_topic_skips": 2,
+  "auto_flag_under_seconds": 240,
+  "auto_flag_over_seconds": 330
 }

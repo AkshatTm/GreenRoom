@@ -20,10 +20,10 @@ use crate::metrics::{TranscriptSegment, WordTiming};
 const ASR_PYPROJECT: &str = include_str!("../../../asr/pyproject.toml");
 const ASR_UV_LOCK: &str = include_str!("../../../asr/uv.lock");
 const ASR_PYTHON_VERSION: &str = include_str!("../../../asr/.python-version");
-const ASR_INIT_PY: &str = include_str!("../../../asr/speakmirror_asr/__init__.py");
-const ASR_BACKEND_PY: &str = include_str!("../../../asr/speakmirror_asr/backend.py");
-const ASR_PROTOCOL_PY: &str = include_str!("../../../asr/speakmirror_asr/protocol.py");
-const ASR_WORKER_PY: &str = include_str!("../../../asr/speakmirror_asr/worker.py");
+const ASR_INIT_PY: &str = include_str!("../../../asr/greenroom_asr/__init__.py");
+const ASR_BACKEND_PY: &str = include_str!("../../../asr/greenroom_asr/backend.py");
+const ASR_PROTOCOL_PY: &str = include_str!("../../../asr/greenroom_asr/protocol.py");
+const ASR_WORKER_PY: &str = include_str!("../../../asr/greenroom_asr/worker.py");
 const SELFTEST_WAV: &[u8] = include_bytes!("../../resources/selftest.wav");
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -174,7 +174,7 @@ impl AsrManager {
     }
 
     pub fn sync_worker_sources(dirs: &DataDirs) -> AppResult<()> {
-        let pkg_dir = dirs.asr_env.join("speakmirror_asr");
+        let pkg_dir = dirs.asr_env.join("greenroom_asr");
         fs::create_dir_all(&pkg_dir)?;
         fs::write(dirs.asr_env.join("pyproject.toml"), ASR_PYPROJECT)?;
         fs::write(dirs.asr_env.join("uv.lock"), ASR_UV_LOCK)?;
@@ -285,7 +285,7 @@ impl AsrManager {
             cmd.env(key, value);
         }
         let mut child = cmd
-            .args(["-m", "speakmirror_asr.worker"])
+            .args(["-m", "greenroom_asr.worker"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

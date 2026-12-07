@@ -3,13 +3,13 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from speakmirror_asr.backend import (
+from greenroom_asr.backend import (
     BadAudioError,
     ModelMissingError,
     OutOfMemoryError,
     build_segments_from_words,
 )
-from speakmirror_asr.protocol import WorkerSession
+from greenroom_asr.protocol import WorkerSession
 
 
 class FakeBackend:

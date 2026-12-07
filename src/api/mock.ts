@@ -1,6 +1,14 @@
-import { allItemIds, itemIdsForPass, type PassId } from "@/lib/config";
+import {
+  allItemIds,
+  defaultRubric,
+  defaultTopics,
+  itemIdsForPass,
+  topicCategoryOrder,
+  type PassId,
+} from "@/lib/config";
 import { mergeRatings, selfScore, type Ratings } from "@/lib/scoring";
 import { formatClock } from "@/lib/timer";
+import { parsePlanLine } from "@/lib/topics";
 import type {
   AppInfo,
   AppSettings,
@@ -9,8 +17,10 @@ import type {
   AsrStatus,
   DevicesResponse,
   FocusDone,
+  GreenRoomApi,
   JobUpdateEvent,
   MicLevelSample,
+  MigrationStatus,
   ProgressData,
   RecordingStartedEvent,
   RecordingStopInput,
@@ -20,7 +30,7 @@ import type {
   SessionResults,
   SessionSummaryRow,
   SettingsPatch,
-  SpeakMirrorApi,
+  TopicState,
   WordTiming,
 } from "./types";
 
@@ -124,6 +134,15 @@ function buildInitialSessions(): Map<string, SessionDetail> {
       localDate: "2026-12-03",
       topic: "Will artificial intelligence create more jobs than it destroys?",
       topicCategory: "Technology",
+      topicId: null,
+      topicSource: "legacy",
+      topicCycle: null,
+      topicSkips: 0,
+      repeatOfSessionId: null,
+      schemeVersion: 0,
+      planLine: null,
+      stance: null,
+      plannedTechniques: [],
       researchSeconds: 180,
       targetSeconds: 300,
       researchNotes: "1. Historical automation created new categories.\n2. Pace of AI adoption is faster.\n3. Reskilling gap matters most.",
@@ -139,34 +158,45 @@ function buildInitialSessions(): Map<string, SessionDetail> {
       encoder: "h264_nvenc",
       status: "exported",
       previousFocus: null,
+      previousFocusItemIds: [],
       focusDone: "skipped",
       focusNote: "",
       nextFocus: "Pause silently for one beat instead of saying um at transitions.",
+      nextFocusItemIds: ["A6", "A7"],
       transcriptRevealedAt: "2026-12-03T14:35:00Z",
       reviews: [
         {
           pass: "audio",
           ratings: s1Audio,
+          redFlags: [],
           notes: "Rushed the opening and used um between points.",
-          selfScore: selfScore(s1Audio, itemIdsForPass("audio")),
+          notesByPillar: {},
+          selfScore: 68,
+          schemeVersion: 0,
           completedAt: "2026-12-03T14:22:00Z",
         },
         {
           pass: "video",
           ratings: s1Video,
+          redFlags: [],
           notes: "Looked away whenever searching for an example.",
-          selfScore: selfScore(s1Video, itemIdsForPass("video")),
+          notesByPillar: {},
+          selfScore: 72,
+          schemeVersion: 0,
           completedAt: "2026-12-03T14:28:00Z",
         },
         {
           pass: "both",
           ratings: s1Both,
+          redFlags: [],
           notes: "Argument structure worked once past the intro.",
-          selfScore: selfScore(s1Both, itemIdsForPass("both")),
+          notesByPillar: {},
+          selfScore: 76,
+          schemeVersion: 0,
           completedAt: "2026-12-03T14:35:00Z",
         },
       ],
-      overallSelfScore: selfScore(mergeRatings([s1Audio, s1Video, s1Both]), allItemIds()),
+      overallSelfScore: 72,
       job: {
         id: 1,
         sessionId: "mock-session-1",
@@ -183,11 +213,20 @@ function buildInitialSessions(): Map<string, SessionDetail> {
       sessionNumber: 2,
       createdAt: "2026-12-04T15:00:00Z",
       localDate: "2026-12-04",
-      topic: "Is data privacy a myth in the digital age?",
+      topic: "Data privacy vs. convenience: what are we really trading?",
       topicCategory: "Technology",
+      topicId: "t020",
+      topicSource: "bank",
+      topicCycle: 1,
+      topicSkips: 1,
+      repeatOfSessionId: null,
+      schemeVersion: 1,
+      planLine: "Plan: KWA → SPELT + VAP → PEEP | Stance: Default privacy should never require paying extra.",
+      stance: "Default privacy should never require paying extra.",
+      plannedTechniques: ["KWA", "SPELT", "VAP", "PEEP"],
       researchSeconds: 180,
       targetSeconds: 300,
-      researchNotes: "Convenience vs control, GDPR baseline, browser tracking defaults.",
+      researchNotes: "Plan: KWA → SPELT + VAP → PEEP | Stance: Default privacy should never require paying extra.\nConvenience vs control, legal lens, browser tracking defaults.",
       recordingFile: "sessions/mock-session-2/recording.mp4",
       recordingAbsPath: "",
       peaks,
@@ -200,30 +239,41 @@ function buildInitialSessions(): Map<string, SessionDetail> {
       encoder: "h264_nvenc",
       status: "reviewed",
       previousFocus: "Pause silently for one beat instead of saying um at transitions.",
-      focusDone: "yes",
+      previousFocusItemIds: ["A6", "A7"],
+      focusDone: "partly",
       focusNote: "Caught myself before two transitions and held the pause.",
       nextFocus: "Keep eyes on the lens during the final sentence of each point.",
+      nextFocusItemIds: ["B6", "B7"],
       transcriptRevealedAt: "2026-12-04T15:25:00Z",
       reviews: [
         {
           pass: "audio",
           ratings: s2Audio,
-          notes: "Steadier pace than session 1.",
+          redFlags: ["RF-A2"],
+          notes: "",
+          notesByPillar: { queen: "Steadier pace than session 1.", princess: "Good campus example at 1:40." },
           selfScore: selfScore(s2Audio, itemIdsForPass("audio")),
+          schemeVersion: 1,
           completedAt: "2026-12-04T15:10:00Z",
         },
         {
           pass: "video",
           ratings: s2Video,
-          notes: "Hands visible and calmer.",
+          redFlags: [],
+          notes: "",
+          notesByPillar: { prince: "Hands visible and calmer." },
           selfScore: selfScore(s2Video, itemIdsForPass("video")),
+          schemeVersion: 1,
           completedAt: "2026-12-04T15:17:00Z",
         },
         {
           pass: "both",
           ratings: s2Both,
-          notes: "Clearer signposting between intro and body.",
+          redFlags: [],
+          notes: "",
+          notesByPillar: { general: "Clearer signposting between intro and body." },
           selfScore: selfScore(s2Both, itemIdsForPass("both")),
+          schemeVersion: 1,
           completedAt: "2026-12-04T15:25:00Z",
         },
       ],
@@ -244,11 +294,20 @@ function buildInitialSessions(): Map<string, SessionDetail> {
       sessionNumber: 3,
       createdAt: "2026-12-05T16:10:00Z",
       localDate: "2026-12-05",
-      topic: "Does remote work make teams more productive?",
-      topicCategory: "Technology",
+      topic: "Reservation: caste-based or economic criteria?",
+      topicCategory: "Politics & governance",
+      topicId: "t054",
+      topicSource: "bank",
+      topicCycle: 1,
+      topicSkips: 0,
+      repeatOfSessionId: null,
+      schemeVersion: 1,
+      planLine: "Plan: KWA → VAP + SPELT → PEEP | Stance: Keep social representation while refining creamy-layer criteria.",
+      stance: "Keep social representation while refining creamy-layer criteria.",
+      plannedTechniques: ["KWA", "VAP", "SPELT", "PEEP"],
       researchSeconds: 180,
       targetSeconds: 300,
-      researchNotes: "Deep work gains vs onboarding friction and async decision overhead.",
+      researchNotes: "Plan: KWA → VAP + SPELT → PEEP | Stance: Keep social representation while refining creamy-layer criteria.\nStakeholders: rural students, urban EWS, institutions.",
       recordingFile: "sessions/mock-session-3/recording.mp4",
       recordingAbsPath: "",
       peaks,
@@ -261,30 +320,41 @@ function buildInitialSessions(): Map<string, SessionDetail> {
       encoder: "h264_nvenc",
       status: "exported",
       previousFocus: "Keep eyes on the lens during the final sentence of each point.",
+      previousFocusItemIds: ["B6", "B7"],
       focusDone: "yes",
       focusNote: "Held gaze through the close on two of three points.",
-      nextFocus: "Land the conclusion 20 seconds earlier so it never feels rushed.",
+      nextFocus: "Use deliberate 1-2 s pauses before stating key numbers.",
+      nextFocusItemIds: ["A6", "C3"],
       transcriptRevealedAt: "2026-12-05T16:32:00Z",
       reviews: [
         {
           pass: "audio",
           ratings: s3Audio,
-          notes: "Fillers dropped noticeably.",
+          redFlags: [],
+          notes: "",
+          notesByPillar: { queen: "Fillers dropped noticeably.", princess: "Balanced tone on sensitive points." },
           selfScore: selfScore(s3Audio, itemIdsForPass("audio")),
+          schemeVersion: 1,
           completedAt: "2026-12-05T16:20:00Z",
         },
         {
           pass: "video",
           ratings: s3Video,
-          notes: "Steady eye contact except near the close.",
+          redFlags: [],
+          notes: "",
+          notesByPillar: { prince: "Steady eye contact except near the close." },
           selfScore: selfScore(s3Video, itemIdsForPass("video")),
+          schemeVersion: 1,
           completedAt: "2026-12-05T16:26:00Z",
         },
         {
           pass: "both",
           ratings: s3Both,
-          notes: "Strong body examples, conclusion slightly quick.",
+          redFlags: [],
+          notes: "",
+          notesByPillar: { princess: "Strong opening hook.", general: "Conclusion slightly quick." },
           selfScore: selfScore(s3Both, itemIdsForPass("both")),
+          schemeVersion: 1,
           completedAt: "2026-12-05T16:32:00Z",
         },
       ],
@@ -305,11 +375,20 @@ function buildInitialSessions(): Map<string, SessionDetail> {
       sessionNumber: 4,
       createdAt: "2026-12-06T11:30:00Z",
       localDate: "2026-12-06",
-      topic: "Should coding be a compulsory school subject?",
+      topic: "Should coding be compulsory in schools?",
       topicCategory: "Technology",
+      topicId: "t026",
+      topicSource: "bank",
+      topicCycle: 1,
+      topicSkips: 0,
+      repeatOfSessionId: null,
+      schemeVersion: 1,
+      planLine: "Plan: KWA → SPELT + VAP → PEEP | Stance: Teach computational thinking early, coding as an elective.",
+      stance: "Teach computational thinking early, coding as an elective.",
+      plannedTechniques: ["KWA", "SPELT", "VAP", "PEEP"],
       researchSeconds: 180,
       targetSeconds: 300,
-      researchNotes: "Problem decomposition, teacher bottleneck, elective vs mandatory.",
+      researchNotes: "Plan: KWA → SPELT + VAP → PEEP | Stance: Teach computational thinking early, coding as an elective.\nProblem decomposition, teacher bottleneck, elective vs mandatory.",
       recordingFile: "sessions/mock-session-4/recording.mp4",
       recordingAbsPath: "",
       peaks,
@@ -321,10 +400,12 @@ function buildInitialSessions(): Map<string, SessionDetail> {
       micName: "Microphone Array (Realtek)",
       encoder: "h264_nvenc",
       status: "processed",
-      previousFocus: "Land the conclusion 20 seconds earlier so it never feels rushed.",
+      previousFocus: "Use deliberate 1-2 s pauses before stating key numbers.",
+      previousFocusItemIds: ["A6", "C3"],
       focusDone: null,
       focusNote: null,
       nextFocus: null,
+      nextFocusItemIds: [],
       transcriptRevealedAt: null,
       reviews: [],
       overallSelfScore: null,
@@ -402,7 +483,52 @@ let settings: AppSettings = {
   asrDevice: "cuda",
   setupCompleted: true,
   setupSkipped: false,
+  maxTopicSkips: null,
+  includeSchemeInPack: false,
+  framingGuideDefault: true,
+  lastPackFolder: null,
+  configUpgradeNotice: null,
 };
+
+const mockUsedTopicIds = new Set<string>(defaultTopics.slice(0, 37).map((t) => t.id));
+let mockOffered: { topicId: string; skipsUsed: number; categoryFilter: string | null } | null = {
+  topicId: defaultTopics[53].id,
+  skipsUsed: 0,
+  categoryFilter: null,
+};
+
+function buildMockTopicState(): TopicState {
+  const maxSkips = settings.maxTopicSkips ?? defaultRubric.thresholds.max_topic_skips;
+  const perCategory = topicCategoryOrder.map((category) => {
+    const inCat = defaultTopics.filter((t) => t.category === category);
+    return {
+      category,
+      done: inCat.filter((t) => mockUsedTopicIds.has(t.id)).length,
+      total: inCat.length,
+    };
+  });
+  const offeredTopic = mockOffered
+    ? defaultTopics.find((t) => t.id === mockOffered?.topicId) ?? null
+    : null;
+  return {
+    cycle: 1,
+    done: mockUsedTopicIds.size,
+    total: defaultTopics.length,
+    perCategory,
+    offered:
+      offeredTopic && mockOffered
+        ? {
+            topic: offeredTopic,
+            skipsUsed: mockOffered.skipsUsed,
+            skipsLeft: Math.max(0, maxSkips - mockOffered.skipsUsed),
+            categoryFilter: mockOffered.categoryFilter,
+          }
+        : null,
+    filteredPoolEmpty: !offeredTopic && Boolean(mockOffered?.categoryFilter),
+  };
+}
+
+const migrationListeners = new Set<(status: MigrationStatus) => void>();
 
 let previewInterval: number | null = null;
 let micInterval: number | null = null;
@@ -513,17 +639,54 @@ function latestNextFocus(): string | null {
   return null;
 }
 
-export const mockApi: SpeakMirrorApi = {
+export const mockApi: GreenRoomApi = {
   appInfo: async (): Promise<AppInfo> => ({
-    version: "2.0.0",
-    dataDir: "C:\\Users\\Demo\\AppData\\Roaming\\com.akshattomar.speakmirror",
-    configDir: "C:\\Users\\Demo\\AppData\\Roaming\\com.akshattomar.speakmirror\\config",
+    version: "3.0.0",
+    dataDir: "C:\\Users\\Demo\\AppData\\Roaming\\com.akshattomar.greenroom",
+    configDir: "C:\\Users\\Demo\\AppData\\Roaming\\com.akshattomar.greenroom\\config",
     encoder: settings.encoder ?? "h264_nvenc",
     setupCompleted: settings.setupCompleted,
     setupSkipped: settings.setupSkipped,
     gpuName: "NVIDIA GeForce RTX 2050",
     driverVersion: "617.14",
+    configFallbackNotices: [],
   }),
+
+  getMigrationStatus: async (): Promise<MigrationStatus> => ({
+    state: "idle",
+    copiedBytes: 0,
+    totalBytes: 0,
+    currentFile: "",
+    migratedSessions: 0,
+    error: null,
+  }),
+
+  getRubric: async () => structuredClone(defaultRubric),
+
+  getTopicState: async () => buildMockTopicState(),
+
+  drawTopic: async (categoryFilter: string | null, isSkip: boolean) => {
+    const maxSkips = settings.maxTopicSkips ?? defaultRubric.thresholds.max_topic_skips;
+    const prevSkips = mockOffered?.skipsUsed ?? 0;
+    const nextSkips = isSkip ? prevSkips + 1 : prevSkips;
+    if (isSkip && prevSkips >= maxSkips) {
+      throw { code: "invalid_input", message: "No topic skips left for this session" };
+    }
+    const cleanFilter = categoryFilter && categoryFilter !== "all" ? categoryFilter : null;
+    const pool = defaultTopics.filter(
+      (t) =>
+        !mockUsedTopicIds.has(t.id) &&
+        (!cleanFilter || t.category === cleanFilter) &&
+        (!isSkip || t.id !== mockOffered?.topicId),
+    );
+    if (pool.length === 0) {
+      mockOffered = null;
+      return { ...buildMockTopicState(), filteredPoolEmpty: Boolean(cleanFilter) };
+    }
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    mockOffered = { topicId: chosen.id, skipsUsed: nextSkips, categoryFilter: cleanFilter };
+    return buildMockTopicState();
+  },
 
   listDevices: async (): Promise<DevicesResponse> => ({
     cameras: [
@@ -625,13 +788,29 @@ export const mockApi: SpeakMirrorApi = {
       activeMarks.introMs !== null &&
       activeMarks.conclusionMs !== null &&
       activeMarks.conclusionMs < activeMarks.introMs;
+    const parsedPlan = parsePlanLine(input.researchNotes);
+    const source = input.topicSource ?? (input.topicId ? "bank" : "custom");
+    const skipsUsed = mockOffered?.skipsUsed ?? 0;
+    if (source === "bank" && input.topicId) {
+      mockUsedTopicIds.add(input.topicId);
+    }
+    mockOffered = null;
     const detail: SessionDetail = {
       id,
       sessionNumber: nextNumber,
       createdAt: new Date().toISOString(),
       localDate: today,
       topic: input.topic,
-      topicCategory: input.topicCategory,
+      topicCategory: input.customCategory ?? input.topicCategory,
+      topicId: source === "custom" ? null : (input.topicId ?? null),
+      topicSource: source,
+      topicCycle: source === "bank" ? 1 : null,
+      topicSkips: skipsUsed,
+      repeatOfSessionId: input.repeatOfSessionId ?? null,
+      schemeVersion: 1,
+      planLine: parsedPlan.planLine,
+      stance: parsedPlan.stance,
+      plannedTechniques: parsedPlan.plannedTechniques,
       researchSeconds: input.researchSeconds,
       targetSeconds: input.targetSeconds,
       researchNotes: input.researchNotes,
@@ -647,9 +826,11 @@ export const mockApi: SpeakMirrorApi = {
       encoder: settings.encoder ?? "h264_nvenc",
       status: "processing",
       previousFocus: latestNextFocus(),
+      previousFocusItemIds: [],
       focusDone: null,
       focusNote: null,
       nextFocus: null,
+      nextFocusItemIds: [],
       transcriptRevealedAt: null,
       reviews: [],
       overallSelfScore: null,
@@ -732,11 +913,15 @@ export const mockApi: SpeakMirrorApi = {
         localDate: s.localDate,
         topic: s.topic,
         topicCategory: s.topicCategory,
+        topicId: s.topicId,
+        topicSource: s.topicSource,
+        schemeVersion: s.schemeVersion,
         recordingDurationMs: s.recordingDurationMs,
         status: s.status,
         overallSelfScore: s.overallSelfScore,
         umUhPerMin: revealed && res ? res.metrics.um_uh_per_min : null,
         wpmOverall: revealed && res ? res.metrics.wpm_overall : null,
+        timekeeperTotal: revealed && s.schemeVersion >= 1 ? 5 : null,
         nextFocus: s.nextFocus,
       };
     }),
@@ -749,7 +934,13 @@ export const mockApi: SpeakMirrorApi = {
     return structuredClone(found);
   },
 
-  saveReview: async (id: string, pass: PassId, ratings: Ratings, notes: string) => {
+  saveReview: async (
+    id: string,
+    pass: PassId,
+    ratings: Ratings,
+    redFlags: string[],
+    notesByPillar: Record<string, string>,
+  ) => {
     const session = sessions.get(id);
     if (!session) throw { code: "not_found", message: "Session not found" };
     if (session.transcriptRevealedAt) {
@@ -772,8 +963,11 @@ export const mockApi: SpeakMirrorApi = {
     const nextRecord = {
       pass,
       ratings: { ...ratings },
-      notes,
+      redFlags: [...redFlags],
+      notes: "",
+      notesByPillar: { ...notesByPillar },
       selfScore: score,
+      schemeVersion: 1,
       completedAt: new Date().toISOString(),
     };
     const existingIdx = session.reviews.findIndex((r) => r.pass === pass);
@@ -814,10 +1008,11 @@ export const mockApi: SpeakMirrorApi = {
     return structuredClone(res);
   },
 
-  setNextFocus: async (id: string, text: string) => {
+  setNextFocus: async (id: string, text: string, itemIds: string[]) => {
     const session = sessions.get(id);
     if (!session) throw { code: "not_found", message: "Session not found" };
     session.nextFocus = text.trim();
+    session.nextFocusItemIds = [...itemIds];
     return structuredClone(session);
   },
 
@@ -837,13 +1032,16 @@ export const mockApi: SpeakMirrorApi = {
     const res = resultsStore.get(id);
     if (!session || !res) return "";
     const duration = formatClock(Math.round(res.metrics.speaking_duration_s));
-    return `# Speech Session Report — ${session.localDate} — Session #${session.sessionNumber}\n\n## Setup\n- Mode: Solo speech\n- Topic: ${session.topic} (${session.topicCategory})\n- Research: 3:00 | Target: 5:00 | Actual speaking: ${duration}\n`;
+    return `# Green Room Session Report — ${session.localDate} — Session #${session.sessionNumber}\n\n## Setup\n- Mode: Solo speech\n- Topic: ${session.topic} (${session.topicCategory})\n- Research: 3:00 | Target: 5:00 | Actual speaking: ${duration}\n`;
   },
 
   saveReportAs: async (id: string) => {
     const session = sessions.get(id);
     if (session) session.status = "exported";
-    return `C:\\Users\\Demo\\Documents\\speakmirror-session-${session?.sessionNumber ?? 1}.md`;
+    const num = String(session?.sessionNumber ?? 1).padStart(3, "0");
+    const date = session?.localDate ?? "2026-12-07";
+    const slug = session?.topicId ?? "custom";
+    return `C:\\Users\\Demo\\Documents\\S${num}_${date}_${slug}_report.md`;
   },
 
   copyReport: async (id: string) => {
@@ -880,8 +1078,24 @@ export const mockApi: SpeakMirrorApi = {
   },
 
   deleteSession: async (id: string) => {
+    const existing = sessions.get(id);
+    if (existing?.topicSource === "bank" && existing.topicId) {
+      mockUsedTopicIds.delete(existing.topicId);
+    }
     sessions.delete(id);
     resultsStore.delete(id);
+  },
+
+  deleteLegacySessions: async () => {
+    let count = 0;
+    for (const [id, session] of Array.from(sessions.entries())) {
+      if (session.schemeVersion === 0) {
+        sessions.delete(id);
+        resultsStore.delete(id);
+        count += 1;
+      }
+    }
+    return count;
   },
 
   asrStatus: async (): Promise<AsrStatus> => ({
@@ -968,6 +1182,13 @@ export const mockApi: SpeakMirrorApi = {
   openSessionFolder: async () => undefined,
   openWindowsPrivacySettings: async () => undefined,
   resolveMediaUrl: () => "",
+
+  onMigrationProgress: async (handler) => {
+    migrationListeners.add(handler);
+    return () => {
+      migrationListeners.delete(handler);
+    };
+  },
 
   onJobUpdate: async (handler) => {
     jobListeners.add(handler);

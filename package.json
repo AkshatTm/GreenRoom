@@ -1,6 +1,6 @@
 {
-  "name": "speakmirror",
-  "version": "2.0.0",
+  "name": "greenroom",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -27,6 +27,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@resvg/resvg-js": "2.6.2",
     "@tailwindcss/vite": "4.3.5",
     "@tauri-apps/cli": "2.13.0",
     "@types/node": "26.6.11",

@@ -8,8 +8,10 @@ import type {
   AsrStatus,
   DevicesResponse,
   FocusDone,
+  GreenRoomApi,
   JobUpdateEvent,
   MicLevelSample,
+  MigrationStatus,
   ProgressData,
   RecordingStartedEvent,
   RecordingStopInput,
@@ -19,9 +21,9 @@ import type {
   SessionResults,
   SessionSummaryRow,
   SettingsPatch,
-  SpeakMirrorApi,
+  TopicState,
 } from "./types";
-import type { PassId } from "@/lib/config";
+import type { PassId, RubricBundle } from "@/lib/config";
 import type { Ratings } from "@/lib/scoring";
 
 function toUint8Array(payload: ArrayBuffer | Uint8Array | number[]): Uint8Array {
@@ -30,8 +32,13 @@ function toUint8Array(payload: ArrayBuffer | Uint8Array | number[]): Uint8Array 
   return new Uint8Array(payload);
 }
 
-export const tauriApi: SpeakMirrorApi = {
+export const tauriApi: GreenRoomApi = {
   appInfo: () => invoke<AppInfo>("app_info"),
+  getMigrationStatus: () => invoke<MigrationStatus>("get_migration_status"),
+  getRubric: () => invoke<RubricBundle>("get_rubric"),
+  getTopicState: () => invoke<TopicState>("get_topic_state"),
+  drawTopic: (categoryFilter: string | null, isSkip: boolean) =>
+    invoke<TopicState>("draw_topic", { categoryFilter, isSkip }),
   listDevices: () => invoke<DevicesResponse>("list_devices"),
   reprobeEncoder: () => invoke<string>("reprobe_encoder"),
   getSettings: () => invoke<AppSettings>("get_settings"),
@@ -76,15 +83,20 @@ export const tauriApi: SpeakMirrorApi = {
   listSessions: () => invoke<SessionSummaryRow[]>("list_sessions"),
   getSession: (id: string) => invoke<SessionDetail>("get_session", { id }),
 
-  saveReview: (id: string, pass: PassId, ratings: Ratings, notes: string) =>
-    invoke<SessionDetail>("save_review", { id, pass, ratings, notes }),
+  saveReview: (
+    id: string,
+    pass: PassId,
+    ratings: Ratings,
+    redFlags: string[],
+    notes: Record<string, string>,
+  ) => invoke<SessionDetail>("save_review", { id, pass, ratings, redFlags, notes }),
 
   saveFocusCheck: (id: string, done: FocusDone, note: string) =>
     invoke<SessionDetail>("save_focus_check", { id, done, note }),
 
   getResults: (id: string) => invoke<SessionResults>("get_results", { id }),
-  setNextFocus: (id: string, text: string) =>
-    invoke<SessionDetail>("set_next_focus", { id, text }),
+  setNextFocus: (id: string, text: string, itemIds: string[]) =>
+    invoke<SessionDetail>("set_next_focus", { id, text, itemIds }),
 
   retryProcessing: (id: string) => invoke<void>("retry_processing", { id }),
   buildReport: (id: string) => invoke<string>("build_report", { id }),
@@ -92,6 +104,7 @@ export const tauriApi: SpeakMirrorApi = {
   copyReport: (id: string) => invoke<void>("copy_report", { id }),
   getProgress: () => invoke<ProgressData>("get_progress"),
   deleteSession: (id: string) => invoke<void>("delete_session", { id }),
+  deleteLegacySessions: () => invoke<number>("delete_legacy_sessions"),
   asrStatus: () => invoke<AsrStatus>("asr_status"),
 
   asrSetup: (onEvent) => {
@@ -107,6 +120,8 @@ export const tauriApi: SpeakMirrorApi = {
   openWindowsPrivacySettings: (kind) => invoke<void>("open_windows_privacy_settings", { kind }),
   resolveMediaUrl: (absPath: string) => convertFileSrc(absPath),
 
+  onMigrationProgress: (handler) =>
+    listen<MigrationStatus>("migration://progress", (event) => handler(event.payload)),
   onJobUpdate: (handler) => listen<JobUpdateEvent>("job://update", (event) => handler(event.payload)),
   onRecordingStarted: (handler) =>
     listen<RecordingStartedEvent>("recording://started", (event) => handler(event.payload)),

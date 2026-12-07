@@ -1,9 +1,40 @@
-import type { PassId } from "@/lib/config";
+import type { PassId, RubricBundle, TopicEntry } from "@/lib/config";
 import type { Ratings } from "@/lib/scoring";
 
 export type AppError = {
   code: string;
   message: string;
+};
+
+export type MigrationStatus = {
+  state: "idle" | "running" | "done" | "error";
+  copiedBytes: number;
+  totalBytes: number;
+  currentFile: string;
+  migratedSessions: number;
+  error: string | null;
+};
+
+export type CategoryCoverage = {
+  category: string;
+  done: number;
+  total: number;
+};
+
+export type OfferedTopicView = {
+  topic: TopicEntry;
+  skipsUsed: number;
+  skipsLeft: number;
+  categoryFilter: string | null;
+};
+
+export type TopicState = {
+  cycle: number;
+  done: number;
+  total: number;
+  perCategory: CategoryCoverage[];
+  offered: OfferedTopicView | null;
+  filteredPoolEmpty: boolean;
 };
 
 export type AppInfo = {
@@ -15,6 +46,7 @@ export type AppInfo = {
   setupSkipped: boolean;
   gpuName: string | null;
   driverVersion: string | null;
+  configFallbackNotices: string[];
 };
 
 export type DeviceInfo = {
@@ -40,6 +72,11 @@ export type AppSettings = {
   asrDevice: "cuda" | "cpu";
   setupCompleted: boolean;
   setupSkipped: boolean;
+  maxTopicSkips: number | null;
+  includeSchemeInPack: boolean;
+  framingGuideDefault: boolean;
+  lastPackFolder: string | null;
+  configUpgradeNotice: string | null;
 };
 
 export type SettingsPatch = Partial<AppSettings>;
@@ -52,6 +89,10 @@ export type MicLevelSample = {
 export type RecordingStopInput = {
   topic: string;
   topicCategory: string;
+  topicSource?: "bank" | "custom" | "repeat";
+  topicId?: string | null;
+  customCategory?: string | null;
+  repeatOfSessionId?: string | null;
   researchNotes: string;
   researchSeconds: number;
   targetSeconds: number;
@@ -71,7 +112,7 @@ export type SessionStatus =
 
 export type JobState = "queued" | "transcribing" | "computing" | "done" | "error";
 
-export type FocusDone = "yes" | "no" | "skipped";
+export type FocusDone = "yes" | "partly" | "no" | "skipped";
 
 export type SessionSummaryRow = {
   id: string;
@@ -80,19 +121,26 @@ export type SessionSummaryRow = {
   localDate: string;
   topic: string;
   topicCategory: string;
+  topicId: string | null;
+  topicSource: "bank" | "custom" | "repeat" | "legacy";
+  schemeVersion: number;
   recordingDurationMs: number;
   status: SessionStatus;
   overallSelfScore: number | null;
   umUhPerMin: number | null;
   wpmOverall: number | null;
+  timekeeperTotal: number | null;
   nextFocus: string | null;
 };
 
 export type ReviewRecord = {
   pass: PassId;
   ratings: Ratings;
+  redFlags: string[];
   notes: string;
+  notesByPillar: Record<string, string>;
   selfScore: number;
+  schemeVersion: number;
   completedAt: string;
 };
 
@@ -114,6 +162,15 @@ export type SessionDetail = {
   localDate: string;
   topic: string;
   topicCategory: string;
+  topicId: string | null;
+  topicSource: "bank" | "custom" | "repeat" | "legacy";
+  topicCycle: number | null;
+  topicSkips: number;
+  repeatOfSessionId: string | null;
+  schemeVersion: number;
+  planLine: string | null;
+  stance: string | null;
+  plannedTechniques: string[];
   researchSeconds: number;
   targetSeconds: number;
   researchNotes: string;
@@ -129,9 +186,11 @@ export type SessionDetail = {
   encoder: string;
   status: SessionStatus;
   previousFocus: string | null;
+  previousFocusItemIds: string[];
   focusDone: FocusDone | null;
   focusNote: string | null;
   nextFocus: string | null;
+  nextFocusItemIds: string[];
   transcriptRevealedAt: string | null;
   reviews: ReviewRecord[];
   overallSelfScore: number | null;
@@ -254,8 +313,12 @@ export type RecordingStoppedEvent = {
   durationMs: number;
 };
 
-export type SpeakMirrorApi = {
+export type GreenRoomApi = {
   appInfo(): Promise<AppInfo>;
+  getMigrationStatus(): Promise<MigrationStatus>;
+  getRubric(): Promise<RubricBundle>;
+  getTopicState(): Promise<TopicState>;
+  drawTopic(categoryFilter: string | null, isSkip: boolean): Promise<TopicState>;
   listDevices(): Promise<DevicesResponse>;
   reprobeEncoder(): Promise<string>;
   getSettings(): Promise<AppSettings>;
@@ -272,16 +335,23 @@ export type SpeakMirrorApi = {
   ): Promise<string>;
   listSessions(): Promise<SessionSummaryRow[]>;
   getSession(id: string): Promise<SessionDetail>;
-  saveReview(id: string, pass: PassId, ratings: Ratings, notes: string): Promise<SessionDetail>;
+  saveReview(
+    id: string,
+    pass: PassId,
+    ratings: Ratings,
+    redFlags: string[],
+    notes: Record<string, string>,
+  ): Promise<SessionDetail>;
   saveFocusCheck(id: string, done: FocusDone, note: string): Promise<SessionDetail>;
   getResults(id: string): Promise<SessionResults>;
-  setNextFocus(id: string, text: string): Promise<SessionDetail>;
+  setNextFocus(id: string, text: string, itemIds: string[]): Promise<SessionDetail>;
   retryProcessing(id: string): Promise<void>;
   buildReport(id: string): Promise<string>;
   saveReportAs(id: string): Promise<string | null>;
   copyReport(id: string): Promise<void>;
   getProgress(): Promise<ProgressData>;
   deleteSession(id: string): Promise<void>;
+  deleteLegacySessions(): Promise<number>;
   asrStatus(): Promise<AsrStatus>;
   asrSetup(onEvent: (event: AsrSetupEvent) => void): Promise<void>;
   asrSelfTest(): Promise<AsrSelfTestResult>;
@@ -290,6 +360,7 @@ export type SpeakMirrorApi = {
   openSessionFolder(id: string): Promise<void>;
   openWindowsPrivacySettings(kind: "camera" | "microphone"): Promise<void>;
   resolveMediaUrl(absPath: string): string;
+  onMigrationProgress(handler: (status: MigrationStatus) => void): Promise<() => void>;
   onJobUpdate(handler: (event: JobUpdateEvent) => void): Promise<() => void>;
   onRecordingStarted(handler: (event: RecordingStartedEvent) => void): Promise<() => void>;
   onRecordingStopped(handler: (event: RecordingStoppedEvent) => void): Promise<() => void>;

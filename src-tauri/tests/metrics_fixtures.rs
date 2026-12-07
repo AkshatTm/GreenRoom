@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
-use speakmirror_lib::config_files::ThresholdsConfig;
-use speakmirror_lib::metrics::{compute_metrics, MetricsInput, WordTiming};
+use greenroom_lib::config_files::ThresholdsConfig;
+use greenroom_lib::metrics::{compute_metrics, MetricsInput, WordTiming};
 
 #[derive(Deserialize)]
 struct ExpectedMetrics {

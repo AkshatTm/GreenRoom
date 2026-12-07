@@ -11,30 +11,48 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::asr::{AsrManager, AsrSelfTestResult};
 use crate::capture::CaptureManager;
-use crate::config_files::{load_configs, AppConfigs, DataDirs};
+use crate::config_files::{load_configs_with_logs, AppConfigs, DataDirs, RubricBundle, TOPIC_CATEGORIES};
 use crate::db::{
     delete_session_row, enqueue_job, get_reviews, get_session_row, insert_session,
-    latest_job_for_session, list_session_summaries, mark_session_exported, overall_self_score,
-    save_focus_check as db_save_focus_check, save_review_pass, set_next_focus as db_set_next_focus,
-    JobInfo, NewSessionInput, ReviewRecord, SessionSummaryRow,
+    latest_job_for_session, list_legacy_session_ids, list_session_summaries, mark_session_exported,
+    overall_self_score, save_focus_check as db_save_focus_check, save_review_pass,
+    set_next_focus as db_set_next_focus, JobInfo, NewSessionInput, ReviewRecord,
+    SessionSummaryRow,
 };
 use crate::error::{AppError, AppResult};
 use crate::jobs::{load_session_results, JobQueue, SessionResults};
+use crate::migration::MigrationStatus;
 use crate::progress::load_progress_data;
 use crate::report::{build_and_write_report, copy_text_to_windows_clipboard};
 use crate::settings::{apply_settings_patch, load_settings, AppSettings, SettingsPatch};
+use crate::topics::{
+    active_cycle_and_used, consume_offered_skips, draw_topic as topics_draw_topic,
+    get_topic_state as topics_get_topic_state, parse_plan_line, TopicState,
+};
 
 pub struct AppState {
-    pub db: Mutex<Connection>,
+    pub db: Mutex<Option<Connection>>,
     pub dirs: DataDirs,
     pub capture: CaptureManager,
     pub asr: AsrManager,
     pub jobs: JobQueue,
+    pub migration: Mutex<MigrationStatus>,
 }
 
 impl AppState {
+    pub fn with_db<T, F>(&self, f: F) -> AppResult<T>
+    where
+        F: FnOnce(&Connection) -> AppResult<T>,
+    {
+        let guard = self.db.lock().map_err(|e| AppError::db(e.to_string()))?;
+        let conn = guard
+            .as_ref()
+            .ok_or_else(|| AppError::new("migrating", "Data migration is still in progress"))?;
+        f(conn)
+    }
+
     pub fn load_configs(&self) -> AppResult<AppConfigs> {
-        load_configs(&self.dirs.config)
+        load_configs_with_logs(&self.dirs.config, Some(&self.dirs.logs))
     }
 
     pub fn session_dir(&self, id: &str) -> PathBuf {
@@ -53,6 +71,7 @@ pub struct AppInfo {
     pub setup_skipped: bool,
     pub gpu_name: Option<String>,
     pub driver_version: Option<String>,
+    pub config_fallback_notices: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -84,6 +103,14 @@ pub struct MicLevelSample {
 pub struct RecordingStopInput {
     pub topic: String,
     pub topic_category: String,
+    #[serde(default)]
+    pub topic_source: Option<String>,
+    #[serde(default)]
+    pub topic_id: Option<String>,
+    #[serde(default)]
+    pub custom_category: Option<String>,
+    #[serde(default)]
+    pub repeat_of_session_id: Option<String>,
     pub research_notes: String,
     pub research_seconds: u32,
     pub target_seconds: u32,
@@ -104,6 +131,15 @@ pub struct SessionDetail {
     pub local_date: String,
     pub topic: String,
     pub topic_category: String,
+    pub topic_id: Option<String>,
+    pub topic_source: String,
+    pub topic_cycle: Option<i64>,
+    pub topic_skips: u32,
+    pub repeat_of_session_id: Option<String>,
+    pub scheme_version: u32,
+    pub plan_line: Option<String>,
+    pub stance: Option<String>,
+    pub planned_techniques: Vec<String>,
     pub research_seconds: u32,
     pub target_seconds: u32,
     pub research_notes: String,
@@ -119,9 +155,11 @@ pub struct SessionDetail {
     pub encoder: String,
     pub status: String,
     pub previous_focus: Option<String>,
+    pub previous_focus_item_ids: Vec<String>,
     pub focus_done: Option<String>,
     pub focus_note: Option<String>,
     pub next_focus: Option<String>,
+    pub next_focus_item_ids: Vec<String>,
     pub transcript_revealed_at: Option<String>,
     pub reviews: Vec<ReviewRecord>,
     pub overall_self_score: Option<i32>,
@@ -175,11 +213,13 @@ pub struct AsrSetupEvent {
 
 fn build_session_detail(state: &AppState, id: &str) -> AppResult<SessionDetail> {
     let configs = state.load_configs()?;
-    let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-    let row = get_session_row(&conn, id)?;
-    let reviews = get_reviews(&conn, id)?;
+    let (row, reviews, job) = state.with_db(|conn| {
+        let row = get_session_row(conn, id)?;
+        let reviews = get_reviews(conn, id)?;
+        let job = latest_job_for_session(conn, id)?;
+        Ok((row, reviews, job))
+    })?;
     let score = overall_self_score(&reviews, &configs.checklists);
-    let job = latest_job_for_session(&conn, id)?;
     let session_dir = state.session_dir(id);
     let recording_abs_path = state
         .dirs
@@ -199,6 +239,15 @@ fn build_session_detail(state: &AppState, id: &str) -> AppResult<SessionDetail> 
         local_date: row.local_date,
         topic: row.topic,
         topic_category: row.topic_category,
+        topic_id: row.topic_id,
+        topic_source: row.topic_source,
+        topic_cycle: row.topic_cycle,
+        topic_skips: row.topic_skips,
+        repeat_of_session_id: row.repeat_of_session_id,
+        scheme_version: row.scheme_version,
+        plan_line: row.plan_line,
+        stance: row.stance,
+        planned_techniques: row.planned_techniques,
         research_seconds: row.research_seconds,
         target_seconds: row.target_seconds,
         research_notes: row.research_notes,
@@ -214,9 +263,11 @@ fn build_session_detail(state: &AppState, id: &str) -> AppResult<SessionDetail> 
         encoder: row.encoder,
         status: row.status,
         previous_focus: row.previous_focus,
+        previous_focus_item_ids: row.previous_focus_item_ids,
         focus_done: row.focus_done,
         focus_note: row.focus_note,
         next_focus: row.next_focus,
+        next_focus_item_ids: row.next_focus_item_ids,
         transcript_revealed_at: row.transcript_revealed_at,
         reviews,
         overall_self_score: score,
@@ -224,10 +275,55 @@ fn build_session_detail(state: &AppState, id: &str) -> AppResult<SessionDetail> 
     })
 }
 
+fn effective_max_skips(settings: &AppSettings, configs: &AppConfigs) -> u32 {
+    settings
+        .max_topic_skips
+        .unwrap_or(configs.thresholds.max_topic_skips)
+}
+
+#[tauri::command]
+pub fn get_migration_status(state: State<'_, AppState>) -> AppResult<MigrationStatus> {
+    let guard = state
+        .migration
+        .lock()
+        .map_err(|e| AppError::io(e.to_string()))?;
+    Ok(guard.clone())
+}
+
+#[tauri::command]
+pub fn get_rubric(state: State<'_, AppState>) -> AppResult<RubricBundle> {
+    let configs = state.load_configs()?;
+    Ok(configs.to_rubric_bundle())
+}
+
+#[tauri::command]
+pub fn get_topic_state(state: State<'_, AppState>) -> AppResult<TopicState> {
+    let configs = state.load_configs()?;
+    state.with_db(|conn| {
+        let settings = load_settings(conn)?;
+        let max_skips = effective_max_skips(&settings, &configs);
+        topics_get_topic_state(conn, &configs.topics, max_skips)
+    })
+}
+
+#[tauri::command]
+pub fn draw_topic(
+    state: State<'_, AppState>,
+    category_filter: Option<String>,
+    is_skip: bool,
+) -> AppResult<TopicState> {
+    let configs = state.load_configs()?;
+    state.with_db(|conn| {
+        let settings = load_settings(conn)?;
+        let max_skips = effective_max_skips(&settings, &configs);
+        topics_draw_topic(conn, &configs.topics, category_filter, is_skip, max_skips)
+    })
+}
+
 #[tauri::command]
 pub fn app_info(state: State<'_, AppState>) -> AppResult<AppInfo> {
-    let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-    let settings = load_settings(&conn)?;
+    let configs = state.load_configs()?;
+    let settings = state.with_db(load_settings)?;
     let (gpu_name, driver_version) = AsrManager::detect_nvidia_gpu();
     Ok(AppInfo {
         version: env!("CARGO_PKG_VERSION").to_string(),
@@ -238,41 +334,39 @@ pub fn app_info(state: State<'_, AppState>) -> AppResult<AppInfo> {
         setup_skipped: settings.setup_skipped,
         gpu_name,
         driver_version,
+        config_fallback_notices: configs.fallback_notices,
     })
 }
 
 #[tauri::command]
 pub fn get_settings(state: State<'_, AppState>) -> AppResult<AppSettings> {
-    let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-    load_settings(&conn)
+    state.with_db(load_settings)
 }
 
 #[tauri::command]
 pub fn save_settings(state: State<'_, AppState>, patch: SettingsPatch) -> AppResult<AppSettings> {
-    let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-    apply_settings_patch(&conn, patch)
+    state.with_db(|conn| apply_settings_patch(conn, patch))
 }
 
 #[tauri::command]
 pub fn list_devices(state: State<'_, AppState>) -> AppResult<DevicesResponse> {
-    let settings = {
-        let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-        load_settings(&conn)?
-    };
+    let settings = state.with_db(load_settings)?;
     state.capture.list_devices(&settings)
 }
 
 #[tauri::command]
 pub fn reprobe_encoder(state: State<'_, AppState>) -> AppResult<String> {
     let encoder = state.capture.probe_encoder()?;
-    let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-    let _ = apply_settings_patch(
-        &conn,
-        SettingsPatch {
-            encoder: Some(Some(encoder.clone())),
-            ..Default::default()
-        },
-    )?;
+    state.with_db(|conn| {
+        let _ = apply_settings_patch(
+            conn,
+            SettingsPatch {
+                encoder: Some(Some(encoder.clone())),
+                ..Default::default()
+            },
+        )?;
+        Ok(())
+    })?;
     Ok(encoder)
 }
 
@@ -281,10 +375,7 @@ pub fn start_preview(
     state: State<'_, AppState>,
     on_frame: Channel<tauri::ipc::InvokeResponseBody>,
 ) -> AppResult<()> {
-    let settings = {
-        let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-        load_settings(&conn)?
-    };
+    let settings = state.with_db(load_settings)?;
     state.capture.start_preview(&settings, on_frame)
 }
 
@@ -298,10 +389,7 @@ pub fn start_mic_meter(
     state: State<'_, AppState>,
     on_level: Channel<MicLevelSample>,
 ) -> AppResult<()> {
-    let settings = {
-        let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-        load_settings(&conn)?
-    };
+    let settings = state.with_db(load_settings)?;
     state.capture.start_mic_meter(&settings, on_level)
 }
 
@@ -317,10 +405,7 @@ pub fn start_recording(
     on_frame: Channel<tauri::ipc::InvokeResponseBody>,
 ) -> AppResult<()> {
     let configs = state.load_configs()?;
-    let settings = {
-        let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-        load_settings(&conn)?
-    };
+    let settings = state.with_db(load_settings)?;
     state.capture.start_recording(
         app,
         &state.dirs.sessions,
@@ -343,16 +428,63 @@ pub async fn stop_recording(
 ) -> AppResult<String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
+        let configs = state.load_configs()?;
         let finished = state.capture.stop_recording(on_stage)?;
-        let session_id = {
-            let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
+        let parsed_plan = parse_plan_line(&input.research_notes);
+        let source = input
+            .topic_source
+            .unwrap_or_else(|| {
+                if input.topic_id.is_some() {
+                    "bank".to_string()
+                } else {
+                    "custom".to_string()
+                }
+            });
+        let category = if source == "custom" {
+            let chosen = input
+                .custom_category
+                .as_deref()
+                .unwrap_or(&input.topic_category)
+                .trim();
+            if !TOPIC_CATEGORIES.contains(&chosen) {
+                return Err(AppError::invalid_input(
+                    "Custom topic requires one of the 10 valid categories",
+                ));
+            }
+            chosen.to_string()
+        } else {
+            input.topic_category.clone()
+        };
+
+        let session_id = state.with_db(|conn| {
+            let topic_skips = consume_offered_skips(conn)?;
+            let topic_cycle = if source == "bank" {
+                let (cycle, _) = active_cycle_and_used(conn, &configs.topics)?;
+                Some(cycle)
+            } else {
+                None
+            };
+            let topic_id = if source == "custom" {
+                None
+            } else {
+                input.topic_id.clone()
+            };
             let row = insert_session(
-                &conn,
+                conn,
                 NewSessionInput {
                     id: Some(finished.session_id),
                     local_date: None,
                     topic: input.topic,
-                    topic_category: input.topic_category,
+                    topic_category: category,
+                    topic_id,
+                    topic_source: source,
+                    topic_cycle,
+                    topic_skips,
+                    repeat_of_session_id: input.repeat_of_session_id,
+                    scheme_version: configs.checklists.scheme_version,
+                    plan_line: parsed_plan.plan_line,
+                    stance: parsed_plan.stance,
+                    planned_techniques: parsed_plan.planned_techniques,
                     research_seconds: input.research_seconds,
                     target_seconds: input.target_seconds,
                     research_notes: input.research_notes,
@@ -366,9 +498,9 @@ pub async fn stop_recording(
                     encoder: finished.encoder,
                 },
             )?;
-            enqueue_job(&conn, &row.id)?;
-            row.id
-        };
+            enqueue_job(conn, &row.id)?;
+            Ok(row.id)
+        })?;
         state.jobs.wake();
         Ok(session_id)
     })
@@ -379,8 +511,7 @@ pub async fn stop_recording(
 #[tauri::command]
 pub fn list_sessions(state: State<'_, AppState>) -> AppResult<Vec<SessionSummaryRow>> {
     let configs = state.load_configs()?;
-    let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-    list_session_summaries(&conn, &configs.checklists)
+    state.with_db(|conn| list_session_summaries(conn, &configs.checklists))
 }
 
 #[tauri::command]
@@ -394,13 +525,24 @@ pub fn save_review(
     id: String,
     pass: String,
     ratings: BTreeMap<String, i32>,
-    notes: String,
+    red_flags: Option<Vec<String>>,
+    notes: Option<BTreeMap<String, String>>,
 ) -> AppResult<SessionDetail> {
     let configs = state.load_configs()?;
-    {
-        let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-        save_review_pass(&conn, &id, &pass, &ratings, &notes, &configs.checklists)?;
-    }
+    let flags = red_flags.unwrap_or_default();
+    let notes_map = notes.unwrap_or_default();
+    state.with_db(|conn| {
+        save_review_pass(
+            conn,
+            &id,
+            &pass,
+            &ratings,
+            &flags,
+            &notes_map,
+            &configs.checklists,
+        )?;
+        Ok(())
+    })?;
     build_session_detail(&state, &id)
 }
 
@@ -411,23 +553,21 @@ pub fn save_focus_check(
     done: String,
     note: String,
 ) -> AppResult<SessionDetail> {
-    {
-        let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-        db_save_focus_check(&conn, &id, &done, &note)?;
-    }
+    state.with_db(|conn| db_save_focus_check(conn, &id, &done, &note))?;
     build_session_detail(&state, &id)
 }
 
 #[tauri::command]
 pub fn get_results(state: State<'_, AppState>, id: String) -> AppResult<SessionResults> {
-    let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-    let row = get_session_row(&conn, &id)?;
-    if row.transcript_revealed_at.is_none() {
-        return Err(AppError::locked("Complete Pass 3 to reveal results"));
-    }
-    let settings = load_settings(&conn)?;
-    let session_dir = state.session_dir(&id);
-    load_session_results(&conn, &session_dir, &id, &settings.asr_device)
+    state.with_db(|conn| {
+        let row = get_session_row(conn, &id)?;
+        if row.transcript_revealed_at.is_none() {
+            return Err(AppError::locked("Complete Pass 3 to reveal results"));
+        }
+        let settings = load_settings(conn)?;
+        let session_dir = state.session_dir(&id);
+        load_session_results(conn, &session_dir, &id, &settings.asr_device)
+    })
 }
 
 #[tauri::command]
@@ -435,21 +575,21 @@ pub fn set_next_focus(
     state: State<'_, AppState>,
     id: String,
     text: String,
+    item_ids: Option<Vec<String>>,
 ) -> AppResult<SessionDetail> {
-    {
-        let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-        db_set_next_focus(&conn, &id, &text)?;
-    }
+    let configs = state.load_configs()?;
+    let items = item_ids.unwrap_or_default();
+    state.with_db(|conn| db_set_next_focus(conn, &id, &text, &items, &configs.checklists))?;
     build_session_detail(&state, &id)
 }
 
 #[tauri::command]
 pub fn retry_processing(state: State<'_, AppState>, id: String) -> AppResult<()> {
-    {
-        let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-        let _ = get_session_row(&conn, &id)?;
-        enqueue_job(&conn, &id)?;
-    }
+    state.with_db(|conn| {
+        let _ = get_session_row(conn, &id)?;
+        enqueue_job(conn, &id)?;
+        Ok(())
+    })?;
     state.jobs.wake();
     Ok(())
 }
@@ -458,8 +598,7 @@ pub fn retry_processing(state: State<'_, AppState>, id: String) -> AppResult<()>
 pub fn build_report(state: State<'_, AppState>, id: String) -> AppResult<String> {
     let configs = state.load_configs()?;
     let session_dir = state.session_dir(&id);
-    let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-    build_and_write_report(&conn, &session_dir, &id, &configs)
+    state.with_db(|conn| build_and_write_report(conn, &session_dir, &id, &configs))
 }
 
 #[tauri::command]
@@ -468,18 +607,18 @@ pub async fn save_report_as(app: AppHandle, id: String) -> AppResult<Option<Stri
         let state = app.state::<AppState>();
         let configs = state.load_configs()?;
         let session_dir = state.session_dir(&id);
-        let (report_md, session_number) = {
-            let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-            let row = get_session_row(&conn, &id)?;
-            let md = build_and_write_report(&conn, &session_dir, &id, &configs)?;
-            (md, row.session_number)
-        };
+        let (report_md, session_number, local_date, topic_id) = state.with_db(|conn| {
+            let row = get_session_row(conn, &id)?;
+            let md = build_and_write_report(conn, &session_dir, &id, &configs)?;
+            Ok((md, row.session_number, row.local_date, row.topic_id))
+        })?;
 
-        let file_name = format!("speakmirror-session-{session_number}.md");
+        let topic_slug = topic_id.as_deref().unwrap_or("custom");
+        let file_name = format!("S{session_number:03}_{local_date}_{topic_slug}_report.md");
         let chosen = app
             .dialog()
             .file()
-            .set_title("Save speech session report")
+            .set_title("Save Green Room session report")
             .set_file_name(&file_name)
             .add_filter("Markdown", &["md"])
             .blocking_save_file();
@@ -491,10 +630,7 @@ pub async fn save_report_as(app: AppHandle, id: String) -> AppResult<Option<Stri
             .into_path()
             .map_err(|e| AppError::io(e.to_string()))?;
         std::fs::write(&path_buf, report_md)?;
-        {
-            let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-            mark_session_exported(&conn, &id)?;
-        }
+        state.with_db(|conn| mark_session_exported(conn, &id))?;
         Ok(Some(path_buf.to_string_lossy().to_string()))
     })
     .await
@@ -505,18 +641,18 @@ pub async fn save_report_as(app: AppHandle, id: String) -> AppResult<Option<Stri
 pub fn copy_report(state: State<'_, AppState>, id: String) -> AppResult<()> {
     let configs = state.load_configs()?;
     let session_dir = state.session_dir(&id);
-    let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-    let report_md = build_and_write_report(&conn, &session_dir, &id, &configs)?;
-    copy_text_to_windows_clipboard(&report_md)?;
-    mark_session_exported(&conn, &id)?;
-    Ok(())
+    state.with_db(|conn| {
+        let report_md = build_and_write_report(conn, &session_dir, &id, &configs)?;
+        copy_text_to_windows_clipboard(&report_md)?;
+        mark_session_exported(conn, &id)?;
+        Ok(())
+    })
 }
 
 #[tauri::command]
 pub fn get_progress(state: State<'_, AppState>) -> AppResult<ProgressData> {
     let configs = state.load_configs()?;
-    let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-    load_progress_data(&conn, &configs.checklists, None)
+    state.with_db(|conn| load_progress_data(conn, &configs.checklists, None))
 }
 
 #[tauri::command]
@@ -525,9 +661,22 @@ pub fn delete_session(state: State<'_, AppState>, id: String) -> AppResult<()> {
     if session_dir.exists() {
         trash::delete(&session_dir).map_err(|e| AppError::io(e.to_string()))?;
     }
-    let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-    delete_session_row(&conn, &id)?;
-    Ok(())
+    state.with_db(|conn| delete_session_row(conn, &id))
+}
+
+#[tauri::command]
+pub fn delete_legacy_sessions(state: State<'_, AppState>) -> AppResult<usize> {
+    let legacy_ids = state.with_db(list_legacy_session_ids)?;
+    let mut deleted = 0usize;
+    for id in legacy_ids {
+        let session_dir = state.session_dir(&id);
+        if session_dir.exists() {
+            trash::delete(&session_dir).map_err(|e| AppError::io(e.to_string()))?;
+        }
+        state.with_db(|conn| delete_session_row(conn, &id))?;
+        deleted += 1;
+    }
+    Ok(deleted)
 }
 
 #[tauri::command]
@@ -547,27 +696,24 @@ pub async fn asr_setup(
 ) -> AppResult<()> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
-        let settings = {
-            let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-            load_settings(&conn)?
-        };
+        let settings = state.with_db(load_settings)?;
         let _ = state.asr.run_setup(
             &state.dirs,
             &settings.asr_model,
             &settings.asr_device,
             &on_event,
         )?;
-        {
-            let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
+        state.with_db(|conn| {
             let _ = apply_settings_patch(
-                &conn,
+                conn,
                 SettingsPatch {
                     setup_completed: Some(true),
                     setup_skipped: Some(false),
                     ..Default::default()
                 },
             )?;
-        }
+            Ok(())
+        })?;
         if let Ok(status) = state.asr.status(&state.dirs) {
             let _ = app.emit("asr://status", status);
         }
@@ -582,10 +728,7 @@ pub async fn asr_setup(
 pub async fn asr_self_test(app: AppHandle) -> AppResult<AsrSelfTestResult> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
-        let settings = {
-            let conn = state.db.lock().map_err(|e| AppError::db(e.to_string()))?;
-            load_settings(&conn)?
-        };
+        let settings = state.with_db(load_settings)?;
         state
             .asr
             .self_test(&state.dirs, &settings.asr_model, &settings.asr_device)

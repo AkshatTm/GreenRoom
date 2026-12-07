@@ -127,7 +127,11 @@ export function SummaryScreen() {
   const handleSaveFocus = async () => {
     setSavingFocus(true);
     try {
-      const updated = await api.setNextFocus(session.id, nextFocus);
+      const updated = await api.setNextFocus(
+        session.id,
+        nextFocus,
+        session.nextFocusItemIds ?? [],
+      );
       setSession(updated);
       showToast("Focus saved");
     } finally {
@@ -349,7 +353,14 @@ export function SummaryScreen() {
             onClick={() =>
               navigate("/practice", {
                 state: {
-                  presetTopic: { text: session.topic, category: session.topicCategory },
+                  presetTopic: {
+                    id: session.topicId,
+                    text: session.topic,
+                    category: session.topicCategory,
+                    source: "repeat",
+                    repeatOfSessionId: session.id,
+                    repeatOfSessionNumber: session.sessionNumber,
+                  },
                 },
               })
             }

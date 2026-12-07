@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import {
   api,
@@ -18,7 +18,7 @@ import {
   TimeBar,
   TimerDisplay,
 } from "@/components/ui";
-import { thresholds, topicCategories } from "@/lib/config";
+import { thresholds, topicCategoryOrder } from "@/lib/config";
 import {
   applyMark,
   emptyMarks,
@@ -26,13 +26,7 @@ import {
   type Marks,
 } from "@/lib/marks";
 import { capState, countdownState, formatClock } from "@/lib/timer";
-import {
-  allTopics,
-  buildCustomTopic,
-  filterTopicsByRecent,
-  pickTopic,
-  type Topic,
-} from "@/lib/topics";
+import { allTopics, buildCustomTopic, type Topic } from "@/lib/topics";
 
 type PracticePhase =
   | "device"
@@ -70,13 +64,20 @@ export function PracticeScreen() {
   const [micDbfs, setMicDbfs] = useState(-60);
   const [micPassed, setMicPassed] = useState(false);
 
-  const [recentTopics, setRecentTopics] = useState<string[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
-  const [topic, setTopic] = useState<Topic>(
-    () => presetTopic ?? pickTopic(allTopics(), null),
-  );
+  const [topic, setTopic] = useState<Topic>(() => {
+    if (presetTopic) return presetTopic;
+    const first = allTopics()[0];
+    return {
+      id: first.id,
+      text: first.text,
+      category: first.category,
+      source: "bank",
+    };
+  });
   const [customMode, setCustomMode] = useState(false);
   const [customInput, setCustomInput] = useState("");
+  const [customCategory, setCustomCategory] = useState<string>(topicCategoryOrder[0]);
 
   const [researchNotes, setResearchNotes] = useState("");
   const [researchElapsed, setResearchElapsed] = useState(0);
@@ -119,21 +120,14 @@ export function PracticeScreen() {
     setMicPassed(false);
     setFrame(null);
     try {
-      const [appInfo, devList, currentSettings, sessionList] = await Promise.all([
+      const [appInfo, devList, currentSettings] = await Promise.all([
         api.appInfo(),
         api.listDevices(),
         api.getSettings(),
-        api.listSessions().catch(() => []),
       ]);
       setInfo(appInfo);
       setDevices(devList);
       setSettings(currentSettings);
-
-      const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
-      const usedRecently = sessionList
-        .filter((s) => Date.parse(s.createdAt) >= cutoff)
-        .map((s) => s.topic);
-      setRecentTopics(usedRecently);
 
       if (devList.cameras.length > 0) {
         await api.startPreview((bytes) => {
@@ -172,17 +166,21 @@ export function PracticeScreen() {
     };
   }, [stopPreviewAndMic]);
 
-  const filteredPool = useMemo(() => {
-    const base =
-      selectedCategory === "all"
-        ? allTopics()
-        : allTopics().filter((t) => t.category === selectedCategory);
-    return filterTopicsByRecent(base, recentTopics);
-  }, [selectedCategory, recentTopics]);
-
   const rerollTopic = useCallback(() => {
-    setTopic((prev) => pickTopic(filteredPool, prev));
-  }, [filteredPool]);
+    void api
+      .drawTopic(selectedCategory === "all" ? null : selectedCategory, true)
+      .then((st) => {
+        if (st.offered) {
+          setTopic({
+            id: st.offered.topic.id,
+            text: st.offered.topic.text,
+            category: st.offered.topic.category,
+            source: "bank",
+          });
+        }
+      })
+      .catch(() => undefined);
+  }, [selectedCategory]);
 
   useEffect(() => {
     if (phase !== "topic") return;
@@ -583,8 +581,16 @@ export function PracticeScreen() {
             type="button"
             onClick={() => {
               setSelectedCategory("all");
-              const pool = filterTopicsByRecent(allTopics(), recentTopics);
-              setTopic((prev) => pickTopic(pool, prev));
+              void api.drawTopic(null, false).then((st) => {
+                if (st.offered) {
+                  setTopic({
+                    id: st.offered.topic.id,
+                    text: st.offered.topic.text,
+                    category: st.offered.topic.category,
+                    source: "bank",
+                  });
+                }
+              });
             }}
             className={`h-8 cursor-pointer rounded-pill border px-3 text-[12px] font-medium transition-colors duration-[var(--dur-fast)] ${
               selectedCategory === "all"
@@ -594,25 +600,30 @@ export function PracticeScreen() {
           >
             All
           </button>
-          {topicCategories.map((cat) => (
+          {topicCategoryOrder.map((cat) => (
             <button
-              key={cat.id}
+              key={cat}
               type="button"
               onClick={() => {
-                setSelectedCategory(cat.label);
-                const pool = filterTopicsByRecent(
-                  allTopics().filter((t) => t.category === cat.label),
-                  recentTopics,
-                );
-                setTopic((prev) => pickTopic(pool, prev));
+                setSelectedCategory(cat);
+                void api.drawTopic(cat, false).then((st) => {
+                  if (st.offered) {
+                    setTopic({
+                      id: st.offered.topic.id,
+                      text: st.offered.topic.text,
+                      category: st.offered.topic.category,
+                      source: "bank",
+                    });
+                  }
+                });
               }}
               className={`h-8 cursor-pointer rounded-pill border px-3 text-[12px] font-medium transition-colors duration-[var(--dur-fast)] ${
-                selectedCategory === cat.label
+                selectedCategory === cat
                   ? "border-cue bg-cue/16 text-text"
                   : "border-border bg-surface-1 text-text-muted hover:bg-surface-2 hover:text-text"
               }`}
             >
-              {cat.label}
+              {cat}
             </button>
           ))}
         </div>
@@ -628,7 +639,7 @@ export function PracticeScreen() {
               className="flex max-w-[560px] items-center gap-2 pt-2"
               onSubmit={(event) => {
                 event.preventDefault();
-                const custom = buildCustomTopic(customInput);
+                const custom = buildCustomTopic(customInput, customCategory);
                 if (custom) {
                   setTopic(custom);
                   setCustomMode(false);
@@ -636,6 +647,18 @@ export function PracticeScreen() {
                 }
               }}
             >
+              <select
+                value={customCategory}
+                onChange={(event) => setCustomCategory(event.target.value)}
+                aria-label="Custom topic category"
+                className="h-10 rounded-control border border-border-strong bg-surface-2 px-3 text-[14px] text-text"
+              >
+                {topicCategoryOrder.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
               <input
                 autoFocus
                 type="text"

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { NavLink, useLocation } from "react-router";
+import brandIconUrl from "@brand/greenroom-icon.svg";
 import { cn } from "@/lib/format";
 import { useAppContext } from "./AppContext";
 
@@ -32,9 +33,16 @@ export function LayoutShell({ children }: LayoutShellProps) {
         <div className="px-5 pt-6 pb-6">
           <NavLink
             to="/"
-            className="block text-[18px] font-semibold tracking-[-0.01em] text-text no-underline"
+            className="flex items-center gap-2.5 text-[18px] font-semibold tracking-[-0.01em] text-text no-underline"
           >
-            SpeakMirror
+            <img
+              src={brandIconUrl}
+              alt=""
+              width={24}
+              height={24}
+              className="h-6 w-6 shrink-0 rounded-[5px]"
+            />
+            <span>Green Room</span>
           </NavLink>
         </div>
         <nav aria-label="Primary navigation" className="flex flex-1 flex-col gap-1 px-2.5">

@@ -5,7 +5,7 @@ import threading
 import time
 from typing import Any, Callable, Protocol
 
-from speakmirror_asr.backend import (
+from greenroom_asr.backend import (
     BadAudioError,
     ModelMissingError,
     OutOfMemoryError,

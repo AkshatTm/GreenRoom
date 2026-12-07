@@ -9,7 +9,7 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $binDir = Join-Path $repoRoot "src-tauri\binaries"
 New-Item -ItemType Directory -Force -Path $binDir | Out-Null
 
-$tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("speakmirror-sidecars-" + [Guid]::NewGuid().ToString("N"))
+$tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("greenroom-sidecars-" + [Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force -Path $tempDir | Out-Null
 
 function Assert-Sha256 {

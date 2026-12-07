@@ -1,0 +1,27 @@
+{
+  "scheme_version": 1,
+  "pace_bands": [
+    { "score": 4, "ranges": [[130, 160]] },
+    { "score": 3, "ranges": [[120, 129], [161, 175]] },
+    { "score": 2, "ranges": [[110, 119], [176, 190]] },
+    { "score": 1, "ranges": [[100, 109], [191, 200]] }
+  ],
+  "um_uh_max_per_band": [1.0, 2.0, 4.0, 6.0],
+  "repeats_false_starts_max_per_band": [0.5, 1.0, 2.0, 3.0],
+  "crutch_max_per_band": [2.0, 4.0, 6.0, 9.0],
+  "long_pause_bands": [
+    { "score": 4, "max": 1 },
+    { "score": 3, "max": 2 },
+    { "score": 2, "max": 4 },
+    { "score": 1, "max": 6 }
+  ],
+  "timekeeper": {
+    "duration": [
+      { "points": 3, "ranges": [[270, 315]] },
+      { "points": 2, "ranges": [[240, 269], [316, 345]] },
+      { "points": 1, "ranges": [[210, 239], [346, 375]] }
+    ],
+    "section_min_seconds": 15,
+    "section_max_seconds": 60
+  }
+}

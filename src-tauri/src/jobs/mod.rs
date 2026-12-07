@@ -75,19 +75,12 @@ impl JobQueue {
         tauri::async_runtime::spawn(async move {
             {
                 let state = app.state::<AppState>();
-                if let Ok(conn) = state.db.lock() {
-                    let _ = reset_interrupted_jobs(&conn);
-                };
+                let _ = state.with_db(reset_interrupted_jobs);
             }
             loop {
                 let next = {
                     let state = app.state::<AppState>();
-                    let result = state
-                        .db
-                        .lock()
-                        .ok()
-                        .and_then(|conn| pop_next_queued_job(&conn).ok().flatten());
-                    result
+                    state.with_db(pop_next_queued_job).ok().flatten()
                 };
                 match next {
                     Some((job_id, session_id)) => {
@@ -260,18 +253,23 @@ fn process_single_job(app: &AppHandle, job_id: i64, session_id: &str) {
         let Ok(configs) = state.load_configs() else {
             return;
         };
-        let Ok(conn) = state.db.lock() else {
+        let Ok(bundle) = state.with_db(|conn| {
+            let row = match get_session_row(conn, session_id) {
+                Ok(r) => r,
+                Err(err) => {
+                    let _ = update_job_state(conn, job_id, "error", Some("Session not found"));
+                    return Err(err);
+                }
+            };
+            let settings = load_settings(conn).unwrap_or_default();
+            let rtf = recent_average_rtf(conn);
+            let _ = update_job_state(conn, job_id, "transcribing", None);
+            let _ = mark_session_processing(conn, session_id);
+            Ok((row, settings, rtf))
+        }) else {
             return;
         };
-        let Ok(row) = get_session_row(&conn, session_id) else {
-            let _ = update_job_state(&conn, job_id, "error", Some("Session not found"));
-            return;
-        };
-        let settings = load_settings(&conn).unwrap_or_default();
-        let rtf = recent_average_rtf(&conn);
-        let _ = update_job_state(&conn, job_id, "transcribing", None);
-        let _ = mark_session_processing(&conn, session_id);
-        (row, settings, rtf, configs)
+        (bundle.0, bundle.1, bundle.2, configs)
     };
 
     let audio_seconds = (session_row.recording_duration_ms as f64 / 1000.0).max(1.0);
@@ -319,10 +317,11 @@ fn process_single_job(app: &AppHandle, job_id: i64, session_id: &str) {
                 &state.dirs,
                 &format!("job {job_id} session {session_id} error: {msg}"),
             );
-            if let Ok(conn) = state.db.lock() {
-                let _ = update_job_state(&conn, job_id, "error", Some(&msg));
-                let _ = mark_session_error(&conn, session_id);
-            }
+            let _ = state.with_db(|conn| {
+                let _ = update_job_state(conn, job_id, "error", Some(&msg));
+                let _ = mark_session_error(conn, session_id);
+                Ok(())
+            });
             let _ = app.emit(
                 "job://update",
                 JobUpdateEvent {
@@ -337,9 +336,7 @@ fn process_single_job(app: &AppHandle, job_id: i64, session_id: &str) {
         }
     };
 
-    if let Ok(conn) = state.db.lock() {
-        let _ = update_job_state(&conn, job_id, "computing", None);
-    }
+    let _ = state.with_db(|conn| update_job_state(conn, job_id, "computing", None));
     let _ = app.emit(
         "job://update",
         JobUpdateEvent {
@@ -389,9 +386,9 @@ fn process_single_job(app: &AppHandle, job_id: i64, session_id: &str) {
         ),
     );
 
-    if let Ok(conn) = state.db.lock() {
+    let _ = state.with_db(|conn| {
         let _ = store_metrics_row(
-            &conn,
+            conn,
             &StoredMetricsRecord {
                 session_id,
                 metrics: &computed,
@@ -402,9 +399,10 @@ fn process_single_job(app: &AppHandle, job_id: i64, session_id: &str) {
                 audio_seconds,
             },
         );
-        let _ = update_job_state(&conn, job_id, "done", None);
-        let _ = mark_session_processed(&conn, session_id);
-    }
+        let _ = update_job_state(conn, job_id, "done", None);
+        let _ = mark_session_processed(conn, session_id);
+        Ok(())
+    });
 
     let _ = app.emit(
         "job://update",

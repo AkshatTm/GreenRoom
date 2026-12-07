@@ -1,7 +1,7 @@
 [project]
-name = "speakmirror-asr"
-version = "2.0.0"
-description = "Local CrisperWhisper ASR worker for SpeakMirror"
+name = "greenroom-asr"
+version = "3.0.0"
+description = "Local CrisperWhisper ASR worker for Green Room"
 requires-python = ">=3.11,<3.12"
 dependencies = [
   "crisperwhisper[transformers]==2.1.0",
@@ -26,4 +26,4 @@ requires = ["hatchling==1.27.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["speakmirror_asr"]
+packages = ["greenroom_asr"]

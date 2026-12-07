@@ -7,8 +7,8 @@ import sys
 import warnings
 from typing import Any
 
-from speakmirror_asr.backend import CrisperBackend
-from speakmirror_asr.protocol import WorkerSession
+from greenroom_asr.backend import CrisperBackend
+from greenroom_asr.protocol import WorkerSession
 
 
 def main() -> int:

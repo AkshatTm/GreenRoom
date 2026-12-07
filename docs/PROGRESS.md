@@ -1,7 +1,7 @@
 # Green Room — Progress Log
 
 ## Current State
-- **Active Phase**: v3 Phase A — **Pass** (all v2 release blockers resolved and verified)
+- **Active Phase**: v3 Phase B — **Pass** (rename, logo, configs, topic bank, data migration, Migration 2)
 - **Previous Release**: `v2.0.0` (broken dev-mode installer; superseded by v3)
 
 ---
@@ -12,6 +12,28 @@
 3. **`evaluator_json.previous_focus` (SPEC 11.3)**: when there was no previous focus, `text`, `item_ids`, `done`, and `note` are all `null` (`item_ids` is `null`, not `[]`). When there was a previous focus, `done` is `"yes"`, `"partly"`, or `"no"`.
 4. **`max_topic_skips` storage (SPEC 15.6)**: Settings UI value is stored in SQLite `settings` and defaults to `config/thresholds.json` when unset; the app never edits config files on disk.
 5. **App logo (SPEC 23.1)**: `assets/brand/greenroom-icon.svg` is the single source of truth; app icons and brand assets are derived from it rather than generated from scratch.
+
+---
+
+## v3 Phase B — Rename, Brand Logo, Configs, Topic Bank & Migration 2 (**Pass**)
+
+### Changes
+- Renamed GitHub repository `AkshatTm/SpeakMirror` → `AkshatTm/GreenRoom` via `gh`, updated `origin`, set repository description and 12 topics.
+- Replaced all product/code/package/crate/identifier/installer/Python-package (`greenroom_asr`) references from SpeakMirror to Green Room; added `src-tauri/tests/rename_audit.rs` to guard against regressions.
+- Generated full Tauri icon set (`src-tauri/icons/*`) directly from `assets/brand/greenroom-icon.svg` via `npx tauri icon assets/brand/greenroom-icon.svg`, added pinned `@resvg/resvg-js@2.6.2` and `scripts/render-brand-assets.mjs` to render `assets/brand/greenroom-social-preview.png` (1280×640), wired SVG asset into `index.html` favicon, sidebar (`24 px`), and Setup header (`32 px`), and documented brand rules in `docs/BRAND.md`.
+  - **Small-size legibility check**: inspected rendered `16×16`, `32×32`, and `44×44` PNGs; green arch doorway and red tally dot stay crisp and clearly separated at all three sizes (the 28%-opacity floor spill is subtle at `16×16`, as expected).
+- Added verbatim v3 configs (`config/thresholds.json`, `config/topics.json` 150-topic bank, `config/checklists.json` 42 items + 20 red flags, `config/techniques.json`, `config/scoring.json`) and implemented Section 16.1 SHA-256 config upgrade (`backup-v2/`, `.new.json`, `config_upgrade_notice`, validation fallback + `logs/app.log`).
+- Added `src-tauri/src/migration.rs` (Win32 `GetDiskFreeSpaceExW` free-space check, `PRAGMA wal_checkpoint(TRUNCATE)`, byte-level progress, skips `asr-env/`, verifies session count, renames old folder to `com.akshattomar.speakmirror.migrated-<date>`, marks ASR setup required) and blocking migration overlay in `src/components/AppContext.tsx`. Boot order strictly enforces: data migration → open DB → migrations 1 & 2 → legacy topic_id backfill → config upgrade → encoder probe → job queue & ASR worker.
+- Added `MIGRATION_2_SQL` (leaving `MIGRATION_1_SQL` untouched) with nullable `repeat_of_session_id` FK and legacy `topic_id` backfill, plus `src-tauri/src/topics/mod.rs` (cycles, injectable RNG draw, skip limits, persisted `offered_topic`, plan-line parser) and new Tauri commands (`get_rubric`, `get_topic_state`, `draw_topic`, `delete_legacy_sessions`, `get_migration_status`).
+- Updated `src/api/mock.ts` with v3 mock data (finished v3 session, in-review session, legacy session, cycle 1 with 37/150 done).
+
+### Verification & Gate Evidence
+- `npm run test`: 62/62 passed (`vitest run`)
+- `npm run typecheck`: clean (`tsc --noEmit`)
+- `npm run lint`: clean (`eslint src`)
+- `cargo test --manifest-path src-tauri/Cargo.toml`: 36/36 passed (21 unit + 15 integration: `config_validation` 4/4 including verbatim `MARKING_SCHEME.md` drift check, `migration_and_config_upgrade` 4/4 including WAL fixture & real machine check, `topics_and_plan` 3/3, `rename_audit` 1/1, `metrics_fixtures` 1/1, `report_snapshot` 1/1, `review_rules` 1/1)
+- `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`: clean
+- `uv run --group dev pytest tests` (in `asr/`): 4/4 passed (`greenroom_asr`)
 
 ---
 

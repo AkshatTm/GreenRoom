@@ -1,4 +1,4 @@
-# SpeakMirror Topic Bank
+# Green Room Topic Bank
 
 150 topics across 10 categories. Source of truth for the app is `topics.json`; this file is the readable copy.
 
