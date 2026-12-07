@@ -109,7 +109,7 @@ export function SetupScreen() {
             alt=""
             width={32}
             height={32}
-            className="h-8 w-8 shrink-0 rounded-[7px]"
+            className="h-[32px] w-[32px] shrink-0 rounded-[7px]"
           />
           <h1 className="m-0 text-[28px] font-semibold leading-tight text-text">
             Set up offline transcription

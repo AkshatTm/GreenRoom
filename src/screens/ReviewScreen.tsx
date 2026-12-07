@@ -425,7 +425,7 @@ export function ReviewScreen() {
         </div>
       </div>
 
-      <div className="grid grid-cols-[180px_minmax(0,1fr)_440px] items-start gap-5 xl:grid-cols-[200px_minmax(0,1fr)_440px]">
+      <div className="grid grid-cols-[152px_minmax(220px,1fr)_396px] items-start gap-3 xl:grid-cols-[184px_minmax(0,1fr)_440px] xl:gap-5">
         <Panel compact>
           <StepperRail
             items={stepperItems}
@@ -454,8 +454,8 @@ export function ReviewScreen() {
               className={`h-full w-full object-contain ${playerMode.videoHidden ? "hidden" : "block"}`}
             />
             {playerMode.videoHidden && (
-              <div className="flex h-full w-full flex-col justify-center gap-3 bg-surface-1 p-6">
-                <div className="text-[12px] font-medium text-text-muted">
+              <div className="flex h-full w-full flex-col justify-center gap-2 bg-surface-1 p-4">
+                <div className="truncate text-[12px] font-medium text-text-muted">
                   🎧 Audio only — video hidden for Pass 1
                 </div>
                 <WaveformCanvas
@@ -476,14 +476,15 @@ export function ReviewScreen() {
           </Stage>
 
           <Panel compact className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Button variant="secondary" size="sm" onClick={togglePlay}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button variant="secondary" size="sm" className="px-2.5" onClick={togglePlay}>
                   {isPlaying ? "Pause" : "Play"}
                 </Button>
                 <Button
                   variant="ghost"
                   size="sm"
+                  className="px-2"
                   onClick={() => seekTo(currentTime - thresholds.seek_step_seconds)}
                 >
                   −{thresholds.seek_step_seconds} s
@@ -491,12 +492,13 @@ export function ReviewScreen() {
                 <Button
                   variant="ghost"
                   size="sm"
+                  className="px-2"
                   onClick={() => seekTo(currentTime + thresholds.seek_step_seconds)}
                 >
                   +{thresholds.seek_step_seconds} s
                 </Button>
               </div>
-              <div className="tabular-nums text-[13px] text-text-muted">
+              <div className="tabular-nums text-[12px] text-text-muted">
                 {formatClock(currentTime)} / {formatClock(duration)}
               </div>
               <div className="flex items-center gap-1">

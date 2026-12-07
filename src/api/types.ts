@@ -304,17 +304,28 @@ export type SessionResults = {
 export type ProgressPoint = {
   sessionNumber: number;
   localDate: string;
+  schemeVersion: number;
   umUhPerMin: number | null;
   candidateFillersPerMin: number | null;
+  repeatsFalseStartsPerMin: number | null;
   wpmOverall: number | null;
   longPauseCount: number | null;
   selfScore: number | null;
+  queenPct: number | null;
+  princePct: number | null;
+  princessPct: number | null;
+  timekeeperTotal: number | null;
 };
 
 export type ProgressData = {
   streakDays: number;
   sessionsThisWeek: number;
   latestFocus: string | null;
+  latestFocusItemIds: string[];
+  topicCycle: number;
+  topicsDone: number;
+  topicsTotal: number;
+  perCategory: CategoryCoverage[];
   points: ProgressPoint[];
 };
 
@@ -411,6 +422,7 @@ export type GreenRoomApi = {
   openDataFolder(): Promise<void>;
   openConfigFolder(): Promise<void>;
   openSessionFolder(id: string): Promise<void>;
+  openPackFolder(): Promise<void>;
   openWindowsPrivacySettings(kind: "camera" | "microphone"): Promise<void>;
   resolveMediaUrl(absPath: string): string;
   onMigrationProgress(handler: (status: MigrationStatus) => void): Promise<() => void>;

@@ -119,13 +119,13 @@ function buildInitialSessions(): Map<string, SessionDetail> {
   const s1Video = fullPassRatings("video", 1, { B1: 2, B5: 0, B8: 0 });
   const s1Both = fullPassRatings("both", 1, { C2: 2, C6: 0 });
 
-  const s2Audio = fullPassRatings("audio", 1, { A2: 1, A4: 0, A9: 0, A10: 0 });
-  const s2Video = fullPassRatings("video", 0, { B1: 1, B4: 1 });
-  const s2Both = fullPassRatings("both", 1, { C4: 0, C5: 0 });
+  const s2Audio = fullPassRatings("audio", 1, { A1: 2, A3: 2, A5: 2, A8: 2, A14: 2, A17: 2, A6: 0 });
+  const s2Video = fullPassRatings("video", 1, { B1: 2, B3: 2, B4: 2, B8: 2, B14: 2, B6: 0 });
+  const s2Both = fullPassRatings("both", 1, { C1: 2, C2: 2, C5: 2, C8: 2, C9: 2, C10: 2 });
 
-  const s3Audio = fullPassRatings("audio", 0, { A2: 1, A3: 1, A8: 1 });
-  const s3Video = fullPassRatings("video", 0, { B2: 1, B7: 1 });
-  const s3Both = fullPassRatings("both", 0, { C3: 1 });
+  const s3Audio = fullPassRatings("audio", 2, { A2: 1, A6: 1, A7: 1, A9: 1, A15: 1, A16: 1 });
+  const s3Video = fullPassRatings("video", 2, { B2: 1, B5: 1, B6: 1, B7: 1, B10: 1, B12: 1, B13: 1 });
+  const s3Both = fullPassRatings("both", 2, { C3: 1, C5: 1, C7: 1 });
 
   const list: SessionDetail[] = [
     {
@@ -669,13 +669,20 @@ function getSortedSessions(): SessionDetail[] {
   return Array.from(sessions.values()).sort((a, b) => b.sessionNumber - a.sessionNumber);
 }
 
-function latestNextFocus(): string | null {
+function latestNextFocusWithItems(): { text: string | null; itemIds: string[] } {
   for (const session of getSortedSessions()) {
     if (session.nextFocus && session.nextFocus.trim().length > 0) {
-      return session.nextFocus.trim();
+      return {
+        text: session.nextFocus.trim(),
+        itemIds: [...session.nextFocusItemIds],
+      };
     }
   }
-  return null;
+  return { text: null, itemIds: [] };
+}
+
+function latestNextFocus(): string | null {
+  return latestNextFocusWithItems().text;
 }
 
 export const mockApi: GreenRoomApi = {
@@ -1131,24 +1138,38 @@ export const mockApi: GreenRoomApi = {
 
   getProgress: async (): Promise<ProgressData> => {
     const asc = getSortedSessions().reverse();
+    const topicState = buildMockTopicState();
+    const focusInfo = latestNextFocusWithItems();
     const points = asc
       .filter((s) => s.transcriptRevealedAt && resultsStore.has(s.id))
       .map((s) => {
         const res = resultsStore.get(s.id)!;
+        const isV3 = s.schemeVersion >= 1;
         return {
           sessionNumber: s.sessionNumber,
           localDate: s.localDate,
+          schemeVersion: s.schemeVersion,
           umUhPerMin: res.metrics.um_uh_per_min,
           candidateFillersPerMin: res.metrics.candidate_fillers_per_min,
+          repeatsFalseStartsPerMin: res.metrics.repeats_false_starts_per_min,
           wpmOverall: res.metrics.wpm_overall,
           longPauseCount: res.metrics.long_pause_count,
           selfScore: s.overallSelfScore,
+          queenPct: isV3 ? (s.sessionNumber === 2 ? 68.8 : 78.1) : null,
+          princePct: isV3 ? (s.sessionNumber === 2 ? 62.5 : 71.9) : null,
+          princessPct: isV3 ? (s.sessionNumber === 2 ? 75.0 : 85.0) : null,
+          timekeeperTotal: isV3 ? (s.sessionNumber === 2 ? 4 : 5) : null,
         };
       });
     return {
       streakDays: 4,
       sessionsThisWeek: asc.length,
-      latestFocus: latestNextFocus(),
+      latestFocus: focusInfo.text,
+      latestFocusItemIds: focusInfo.itemIds,
+      topicCycle: topicState.cycle,
+      topicsDone: topicState.done,
+      topicsTotal: topicState.total,
+      perCategory: topicState.perCategory,
       points,
     };
   },
@@ -1256,6 +1277,7 @@ export const mockApi: GreenRoomApi = {
   openDataFolder: async () => undefined,
   openConfigFolder: async () => undefined,
   openSessionFolder: async () => undefined,
+  openPackFolder: async () => undefined,
   openWindowsPrivacySettings: async () => undefined,
   resolveMediaUrl: () => "",
 

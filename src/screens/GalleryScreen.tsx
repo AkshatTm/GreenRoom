@@ -2,22 +2,29 @@ import { useState } from "react";
 import {
   Button,
   ChecklistRow,
+  CoverageRow,
   Dialog,
   EmptyState,
+  ItemMultiSelect,
   Kbd,
   LevelMeter,
   MetricTile,
+  NotesGroup,
   Panel,
+  PillarHeader,
+  RedFlagList,
   SegmentedRating,
   Stage,
   StatusChip,
   StepperRail,
+  TechniqueCard,
   TimeBar,
   TimerDisplay,
   TranscriptLine,
   type DecoratedWord,
 } from "@/components/ui";
 import { useAppContext } from "@/components/AppContext";
+import { allChecklistItems } from "@/lib/config";
 
 const sampleWords: DecoratedWord[] = [
   { word: "So", start: 1.0, end: 1.2, highlight: "candidate", pauseAfterSeconds: null },
@@ -30,12 +37,27 @@ const sampleWords: DecoratedWord[] = [
 ];
 
 export function GalleryScreen() {
-  const { showToast } = useAppContext();
+  const { showToast, rubric } = useAppContext();
   const [ratingA, setRatingA] = useState<number | undefined>(0);
   const [ratingB, setRatingB] = useState<number | undefined>(1);
   const [ratingC, setRatingC] = useState<number | undefined>(2);
   const [ratingUnrated, setRatingUnrated] = useState<number | undefined>(undefined);
+  const [expandedRow, setExpandedRow] = useState<string | null>("A6");
+  const [checkedFlags, setCheckedFlags] = useState<string[]>(["RF-C1"]);
+  const [notes, setNotes] = useState<Record<string, string>>({
+    queen: "[0:42] Pace steadied after the opening question.",
+    princess: "",
+  });
+  const [techCollapsed, setTechCollapsed] = useState(false);
+  const [selectedFocusItems, setSelectedFocusItems] = useState<string[]>(["A6", "B6"]);
   const [dialogOpen, setDialogOpen] = useState(false);
+
+  const items = allChecklistItems(rubric.checklists);
+  const a1 = items.find((i) => i.id === "A1")!;
+  const a6 = items.find((i) => i.id === "A6")!;
+  const a7 = items.find((i) => i.id === "A7")!;
+  const passCFlags = rubric.checklists.passes.find((p) => p.pass === "both")?.red_flags ?? [];
+  const techCategory = rubric.techniques.categories[1];
 
   return (
     <div className="flex flex-col gap-8">
@@ -53,7 +75,7 @@ export function GalleryScreen() {
             Start practice
           </Button>
           <Button variant="secondary" kbd="R">
-            New topic
+            Skip topic · 2 left
           </Button>
           <Button variant="ghost">Skip for now</Button>
           <Button variant="danger" kbd="Space">
@@ -70,40 +92,129 @@ export function GalleryScreen() {
           </Button>
           <Kbd>I</Kbd>
           <Kbd>C</Kbd>
+          <Kbd>G</Kbd>
+          <Kbd>K</Kbd>
+          <Kbd>D</Kbd>
           <Kbd>?</Kbd>
         </div>
       </Panel>
 
       <Panel>
         <h2 className="m-0 text-[20px] font-semibold text-text">
-          SegmentedRating and ChecklistRow
+          SegmentedRating, PillarHeader and ChecklistRow
         </h2>
         <div className="mt-4 flex flex-wrap items-center gap-4">
-          <SegmentedRating value={ratingA} onChange={setRatingA} label="Sample Never" />
-          <SegmentedRating value={ratingB} onChange={setRatingB} label="Sample Sometimes" />
-          <SegmentedRating value={ratingC} onChange={setRatingC} label="Sample Often" />
+          <SegmentedRating value={ratingA} onChange={setRatingA} label="Sample Missing" />
+          <SegmentedRating value={ratingB} onChange={setRatingB} label="Sample Partly" />
+          <SegmentedRating value={ratingC} onChange={setRatingC} label="Sample Strong" />
         </div>
         <div className="mt-4 overflow-hidden rounded-control border border-border bg-bg">
+          <PillarHeader icon="👸" label="Queen — Delivery" rated={2} total={3} />
           <ChecklistRow
-            id="A1"
-            label="Stutter / restarting sentences"
-            value={ratingA}
-            onChange={setRatingA}
+            id={a1.id}
+            label={a1.label}
+            check={a1.check}
+            anchor0={a1.anchor_0}
+            anchor2={a1.anchor_2}
+            value={ratingC}
+            expanded={expandedRow === a1.id}
+            onToggleExpand={() => setExpandedRow((p) => (p === a1.id ? null : a1.id))}
+            onChange={setRatingC}
           />
           <ChecklistRow
-            id="A2"
-            label="Filler sounds (um, uh)"
+            id={a6.id}
+            label={a6.label}
+            check={a6.check}
+            anchor0={a6.anchor_0}
+            anchor2={a6.anchor_2}
             value={ratingB}
             focused
+            isFocusTarget
+            expanded={expandedRow === a6.id}
+            onToggleExpand={() => setExpandedRow((p) => (p === a6.id ? null : a6.id))}
             onChange={setRatingB}
           />
           <ChecklistRow
-            id="A3"
-            label="Long awkward pauses"
+            id={a7.id}
+            label={a7.label}
+            check={a7.check}
+            anchor0={a7.anchor_0}
+            anchor2={a7.anchor_2}
             value={ratingUnrated}
             unratedError
+            expanded={expandedRow === a7.id}
+            onToggleExpand={() => setExpandedRow((p) => (p === a7.id ? null : a7.id))}
             onChange={setRatingUnrated}
           />
+        </div>
+      </Panel>
+
+      <Panel>
+        <h2 className="m-0 text-[20px] font-semibold text-text">RedFlagList and NotesGroup</h2>
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="overflow-hidden rounded-control border border-border bg-bg">
+            <div className="px-4 pt-3 text-[12px] font-medium text-text-muted">
+              Pre-reveal (auto flags pending)
+            </div>
+            <RedFlagList
+              flags={passCFlags}
+              checked={checkedFlags}
+              revealed={false}
+              onToggle={(flagId) =>
+                setCheckedFlags((prev) =>
+                  prev.includes(flagId) ? prev.filter((x) => x !== flagId) : [...prev, flagId],
+                )
+              }
+            />
+          </div>
+          <div className="overflow-hidden rounded-control border border-border bg-bg">
+            <div className="px-4 pt-3 text-[12px] font-medium text-text-muted">
+              Post-reveal (auto RF-C5 triggered)
+            </div>
+            <RedFlagList
+              flags={passCFlags}
+              checked={checkedFlags}
+              autoValues={{ "RF-C4": false, "RF-C5": true }}
+              revealed
+              disabled
+              onToggle={() => undefined}
+            />
+          </div>
+        </div>
+        <div className="mt-4 overflow-hidden rounded-control border border-border bg-bg">
+          <NotesGroup
+            pillars={["queen", "princess"]}
+            values={notes}
+            currentTimeSeconds={95}
+            onChange={(pillar, text) => setNotes((prev) => ({ ...prev, [pillar]: text }))}
+          />
+        </div>
+      </Panel>
+
+      <Panel>
+        <h2 className="m-0 text-[20px] font-semibold text-text">
+          TechniqueCard, ItemMultiSelect and CoverageRow
+        </h2>
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <TechniqueCard
+            categoryRow={techCategory}
+            techniques={rubric.techniques.techniques}
+            collapsed={techCollapsed}
+            onToggleCollapse={() => setTechCollapsed((prev) => !prev)}
+          />
+          <div className="flex flex-col gap-4">
+            <ItemMultiSelect
+              items={items}
+              selected={selectedFocusItems}
+              onChange={setSelectedFocusItems}
+              max={3}
+            />
+            <div className="flex flex-col gap-2.5 rounded-control border border-border bg-bg p-4">
+              <CoverageRow category="Technology" done={12} total={15} />
+              <CoverageRow category="Politics & governance" done={6} total={15} />
+              <CoverageRow category="Abstract" done={0} total={15} />
+            </div>
+          </div>
         </div>
       </Panel>
 
@@ -219,6 +330,18 @@ export function GalleryScreen() {
           <Button variant="secondary" size="sm" onClick={() => showToast("Report copied")}>
             Show toast
           </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() =>
+              showToast("Evaluator pack saved", {
+                label: "Open folder",
+                onClick: () => showToast("Opened folder"),
+              })
+            }
+          >
+            Show action toast
+          </Button>
           <Button variant="secondary" size="sm" onClick={() => setDialogOpen(true)}>
             Open dialog
           </Button>
@@ -253,7 +376,9 @@ export function GalleryScreen() {
           </>
         }
       >
-        <p className="m-0">Dialogs stay centred at max 440 px with the primary action on the right.</p>
+        <p className="m-0">
+          Dialogs stay centred at max 440 px with the primary action on the right.
+        </p>
       </Dialog>
     </div>
   );

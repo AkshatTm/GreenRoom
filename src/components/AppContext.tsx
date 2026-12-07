@@ -7,12 +7,12 @@ import {
   type ReactNode,
 } from "react";
 import { api, type MigrationStatus } from "@/api";
-import { Panel, Toast } from "@/components/ui";
+import { Panel, Toast, type ToastAction } from "@/components/ui";
 import { defaultRubric, type RubricBundle } from "@/lib/config";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 
 type AppContextValue = {
-  showToast: (message: string) => void;
+  showToast: (message: string, action?: ToastAction) => void;
   focusMode: boolean;
   setFocusMode: (enabled: boolean) => void;
   streakDays: number;
@@ -35,22 +35,25 @@ const initialMigration: MigrationStatus = {
 };
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastState, setToastState] = useState<{
+    message: string;
+    action?: ToastAction;
+  } | null>(null);
   const [focusMode, setFocusMode] = useState(false);
   const [streakDays, setStreakDays] = useState(0);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [rubric, setRubric] = useState<RubricBundle>(defaultRubric);
   const [migration, setMigration] = useState<MigrationStatus>(initialMigration);
 
-  const showToast = useCallback((message: string) => {
-    setToastMessage(message);
+  const showToast = useCallback((message: string, action?: ToastAction) => {
+    setToastState({ message, action });
   }, []);
 
   useEffect(() => {
-    if (!toastMessage) return;
-    const timer = window.setTimeout(() => setToastMessage(null), 4000);
+    if (!toastState) return;
+    const timer = window.setTimeout(() => setToastState(null), 4000);
     return () => window.clearTimeout(timer);
-  }, [toastMessage]);
+  }, [toastState]);
 
   const refreshRubric = useCallback(async () => {
     try {
@@ -157,7 +160,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       ) : (
         children
       )}
-      <Toast message={toastMessage} />
+      <Toast message={toastState?.message ?? null} action={toastState?.action ?? null} />
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </AppContext.Provider>
   );

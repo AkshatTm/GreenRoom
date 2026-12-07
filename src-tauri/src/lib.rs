@@ -250,6 +250,7 @@ pub fn run() {
             commands::open_data_folder,
             commands::open_config_folder,
             commands::open_session_folder,
+            commands::open_pack_folder,
             commands::open_windows_privacy_settings,
         ])
         .run(tauri::generate_context!())

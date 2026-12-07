@@ -28,7 +28,7 @@ use crate::report::{build_and_write_report, copy_text_to_windows_clipboard};
 use crate::settings::{apply_settings_patch, load_settings, AppSettings, SettingsPatch};
 use crate::topics::{
     active_cycle_and_used, consume_offered_skips, draw_topic as topics_draw_topic,
-    get_topic_state as topics_get_topic_state, parse_plan_line, TopicState,
+    get_topic_state as topics_get_topic_state, parse_plan_line, CategoryCoverage, TopicState,
 };
 
 pub struct AppState {
@@ -172,11 +172,17 @@ pub struct SessionDetail {
 pub struct ProgressPoint {
     pub session_number: i64,
     pub local_date: String,
+    pub scheme_version: u32,
     pub um_uh_per_min: Option<f64>,
     pub candidate_fillers_per_min: Option<f64>,
+    pub repeats_false_starts_per_min: Option<f64>,
     pub wpm_overall: Option<f64>,
     pub long_pause_count: Option<i64>,
     pub self_score: Option<i32>,
+    pub queen_pct: Option<f64>,
+    pub prince_pct: Option<f64>,
+    pub princess_pct: Option<f64>,
+    pub timekeeper_total: Option<i32>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -185,6 +191,11 @@ pub struct ProgressData {
     pub streak_days: i64,
     pub sessions_this_week: i64,
     pub latest_focus: Option<String>,
+    pub latest_focus_item_ids: Vec<String>,
+    pub topic_cycle: i64,
+    pub topics_done: usize,
+    pub topics_total: usize,
+    pub per_category: Vec<CategoryCoverage>,
     pub points: Vec<ProgressPoint>,
 }
 
@@ -713,7 +724,7 @@ pub fn copy_report(state: State<'_, AppState>, id: String) -> AppResult<()> {
 #[tauri::command]
 pub fn get_progress(state: State<'_, AppState>) -> AppResult<ProgressData> {
     let configs = state.load_configs()?;
-    state.with_db(|conn| load_progress_data(conn, &configs.checklists, None))
+    state.with_db(|conn| load_progress_data(conn, &configs, None))
 }
 
 #[tauri::command]
@@ -823,6 +834,19 @@ pub fn open_session_folder(state: State<'_, AppState>, id: String) -> AppResult<
         return Err(AppError::not_found("Session folder does not exist"));
     }
     open_in_explorer(&dir)
+}
+
+#[tauri::command]
+pub fn open_pack_folder(state: State<'_, AppState>) -> AppResult<()> {
+    let settings = state.with_db(load_settings)?;
+    let folder = settings
+        .last_pack_folder
+        .ok_or_else(|| AppError::not_found("No evaluator pack folder saved yet"))?;
+    let path = std::path::PathBuf::from(folder);
+    if !path.exists() {
+        return Err(AppError::not_found("Evaluator pack folder does not exist"));
+    }
+    open_in_explorer(&path)
 }
 
 #[tauri::command]

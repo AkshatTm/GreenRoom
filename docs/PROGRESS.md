@@ -1,7 +1,7 @@
 # Green Room — Progress Log
 
 ## Current State
-- **Active Phase**: v3 Phase D — **Pass (pending manual)** (Metrics v3, Computed Scores, Report v3, Evaluator Pack)
+- **Active Phase**: v3 Phase E — **Pass** (v3 screens, Gallery, Visual QA at 1280×800 & 1100×720, 18 fresh screenshots)
 - **Previous Release**: `v2.0.0` (broken dev-mode installer; superseded by v3)
 
 ---
@@ -12,6 +12,36 @@
 3. **`evaluator_json.previous_focus` (SPEC 11.3)**: when there was no previous focus, `text`, `item_ids`, `done`, and `note` are all `null` (`item_ids` is `null`, not `[]`). When there was a previous focus, `done` is `"yes"`, `"partly"`, or `"no"`.
 4. **`max_topic_skips` storage (SPEC 15.6)**: Settings UI value is stored in SQLite `settings` and defaults to `config/thresholds.json` when unset; the app never edits config files on disk.
 5. **App logo (SPEC 23.1)**: `assets/brand/greenroom-icon.svg` is the single source of truth; app icons and brand assets are derived from it rather than generated from scratch.
+
+---
+
+## v3 Phase E — Summary, Home, History, Progress, Settings, Gallery & Visual QA (**Pass**)
+
+### Changes
+- Extended `src-tauri/src/progress/mod.rs`, `src-tauri/src/commands/mod.rs`, and `src/api/` with v3 progress series (`repeats_false_starts_per_min`, v3-only `queen_pct`/`prince_pct`/`princess_pct`/`timekeeper_total`), `latest_focus_item_ids`, `topic_cycle`, `topics_done`/`topics_total`, `per_category` coverage, and `open_pack_folder`.
+- Updated `src/components/ui/Toast.tsx` and `src/components/AppContext.tsx` to support an action button on toasts (`"Evaluator pack saved"` + **Open folder**).
+- Rebuilt all 6 remaining v3 screens per SPEC 15.6:
+  - `src/screens/HomeScreen.tsx`: 4 MetricTiles (Streak, Topics done `37/150` + Cycle 1, Last Timekeeper, Last um/uh per min), Yesterday's focus with target item chips, last 3 sessions.
+  - `src/screens/SummaryScreen.tsx`: Strip 1 metrics + zero-word notice banner, Strip 2 Computed scores (4 bands + Timekeeper breakdown), Strip 3 Manual pillars (Queen/Prince/Princess % + 3 pass scores), Player + Transcript, pinned compact bottom bar with Tomorrow's focus + `ItemMultiSelect` (max 3) + **Save evaluator pack…** (primary) + legacy lock/notice.
+  - `src/screens/HistoryScreen.tsx`: wrapping category filter pills, 11-column table (`#`, `Date`, `ID`, `Topic`, `Category`, `Length`, `um/uh`, `WPM`, `Timekeeper`, `Status` with faint `Legacy` sub-label, `Actions`).
+  - `src/screens/ProgressScreen.tsx`: 3 MetricTiles, 7 Recharts charts (`um/uh`, candidate fillers raw, repeats + false starts, WPM with 130–160 band, long pauses, Timekeeper 0–5 v3-only, Manual pillars 3-line Queen/Prince/Princess with end-point text labels v3-only), and 10-category **Topic coverage** panel.
+  - `src/screens/SettingsScreen.tsx`: Devices (+ framing guide default toggle), Practice (max topic skips 0–5 in SQLite, include marking scheme in evaluator pack), Recording, Transcription, Data (config upgrade notice + fallback notices + **Delete legacy sessions** confirmation dialog with exact count), About (version `3.0.0` + GitHub doc links).
+  - `src/screens/GalleryScreen.tsx`: updated every primitive and added all new v3 primitives (`PillarHeader`, expanded `ChecklistRow` with Focus badge, pre/post `RedFlagList`, `NotesGroup`, `TechniqueCard`, `ItemMultiSelect`, `CoverageRow`, action `Toast`).
+- Completed 2-pass Visual QA loop at `1280×800` and `1100×720` across all 9 screens + keyboard-only Pass 1 test on `/review/mock-session-4` at `1100×720`:
+  - Pass 1 caught and fixed: cramped middle player/waveform column on `/review/mock-session-4` at `1100×720`, horizontal table overflow on `/history`, horizontal pill overflow on `/practice` and `/history`, `28×28` vs `32×32` logo on `/setup`, and legacy v2 ratings in mock session #3.
+  - Pass 2 confirmed zero overflow and clean layout on every screen at both `1280×800` and `1100×720`.
+  - Keyboard-only Pass 1 test verified: `ArrowDown`/`ArrowUp` row focus, `D` single-row details expand/collapse, `0`/`1`/`2` rating updates, `Alt+T` `[0:00] ` cursor insertion in `Queen notes`, `Alt+P` transport toggle inside textarea, and `Tab` + `Space` red-flag checkbox toggle.
+  - Replaced all 18 screenshots in `docs/screenshots/` (`{home,practice,review,summary,history,progress,settings,setup,gallery}-{1280x800,1100x720}.png`).
+
+### Verification & Gate Evidence
+- `npm run test`: 68/68 passed (`vitest run`)
+- `npm run typecheck`: clean (`tsc --noEmit`)
+- `npm run lint`: clean (`eslint src`)
+- `cargo test --manifest-path src-tauri/Cargo.toml`: 47/47 passed (22 unit + 25 integration)
+- `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`: clean
+- `uv run --group dev pytest tests` (in `asr/`): 4/4 passed (`greenroom_asr`)
+- `cargo llvm-cov` (`metrics/` and `scoring/` unchanged from Phase D: `scoring/mod.rs` 100.00%, `metrics/mod.rs` 98.60% / 0 uncovered source lines)
+- Static design audit: 0 raw hex colours in `src/` components/screens, 0 browser capture APIs in `src/`.
 
 ---
 

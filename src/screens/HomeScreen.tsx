@@ -1,11 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, type ProgressData, type SessionSummaryRow } from "@/api";
+import { useAppContext } from "@/components/AppContext";
 import { Button, EmptyState, MetricTile, Panel } from "@/components/ui";
+import { allChecklistItems } from "@/lib/config";
 import { formatDurationMs, formatOneDecimal, formatStatusLabel } from "@/lib/format";
 
 export function HomeScreen() {
   const navigate = useNavigate();
+  const { rubric } = useAppContext();
   const [sessions, setSessions] = useState<SessionSummaryRow[]>([]);
   const [progress, setProgress] = useState<ProgressData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -57,7 +60,14 @@ export function HomeScreen() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [navigate]);
 
-  const latestScored = sessions.find((s) => s.overallSelfScore !== null);
+  const itemsById = useMemo(
+    () => new Map(allChecklistItems(rubric.checklists).map((item) => [item.id, item])),
+    [rubric.checklists],
+  );
+
+  const latestTimekeeper = sessions.find(
+    (s) => s.schemeVersion >= 1 && s.timekeeperTotal !== null,
+  );
   const latestWithFillers = sessions.find((s) => s.umUhPerMin !== null);
   const previousWithFillers = sessions
     .filter((s) => s.umUhPerMin !== null)
@@ -83,6 +93,7 @@ export function HomeScreen() {
 
   const recentThree = sessions.slice(0, 3);
   const streakCount = progress?.streakDays ?? 0;
+  const focusItemIds = progress?.latestFocusItemIds ?? [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -95,7 +106,7 @@ export function HomeScreen() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <MetricTile
           label="Streak"
           value={String(streakCount)}
@@ -103,20 +114,28 @@ export function HomeScreen() {
           loading={loading}
         />
         <MetricTile
-          label="Last self-score"
+          label="Topics done"
+          value={progress ? `${progress.topicsDone}/${progress.topicsTotal}` : "0/150"}
+          detail={progress ? `Cycle ${progress.topicCycle}` : "Cycle 1"}
+          loading={loading}
+        />
+        <MetricTile
+          label="Last Timekeeper"
           value={
-            latestScored?.overallSelfScore !== null &&
-            latestScored?.overallSelfScore !== undefined
-              ? `${latestScored.overallSelfScore}`
+            latestTimekeeper?.timekeeperTotal !== null &&
+            latestTimekeeper?.timekeeperTotal !== undefined
+              ? String(latestTimekeeper.timekeeperTotal)
               : "n/a"
           }
-          unit={latestScored ? "/100" : undefined}
+          unit={latestTimekeeper ? "/5" : undefined}
           loading={loading}
         />
         <MetricTile
           label="Last um/uh per min"
           value={formatOneDecimal(latestWithFillers?.umUhPerMin)}
-          unit={latestWithFillers?.umUhPerMin !== null && latestWithFillers ? "/min" : undefined}
+          unit={
+            latestWithFillers?.umUhPerMin !== null && latestWithFillers ? "/min" : undefined
+          }
           delta={fillerDelta}
           loading={loading}
         />
@@ -129,6 +148,22 @@ export function HomeScreen() {
             ? progress.latestFocus
             : "No focus yet. Add one after your next review."}
         </p>
+        {focusItemIds.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {focusItemIds.map((itemId) => {
+              const item = itemsById.get(itemId);
+              return (
+                <span
+                  key={itemId}
+                  className="inline-flex h-7 items-center gap-1.5 rounded-pill border border-cue/60 bg-cue/16 px-2.5 text-[12px] font-medium text-text"
+                >
+                  <span className="tabular-nums text-cue">{itemId}</span>
+                  <span>{item?.label ?? itemId}</span>
+                </span>
+              );
+            })}
+          </div>
+        )}
       </Panel>
 
       <div className="flex flex-col gap-3">
@@ -174,15 +209,23 @@ export function HomeScreen() {
                     <div className="truncate text-[14px] font-medium text-text">
                       {session.topic}
                     </div>
-                    <div className="tabular-nums text-[12px] text-text-muted">
-                      {session.localDate}
+                    <div className="tabular-nums flex items-center gap-2 text-[12px] text-text-muted">
+                      <span>{session.localDate}</span>
+                      <span>{session.topicCategory}</span>
+                      {session.topicId && (
+                        <span className="text-text-faint">{session.topicId}</span>
+                      )}
                     </div>
                   </div>
                 </div>
                 <div className="tabular-nums flex shrink-0 items-center gap-5 text-[13px] text-text-muted">
                   <span>{formatDurationMs(session.recordingDurationMs)}</span>
-                  <span>
-                    {session.overallSelfScore !== null ? `${session.overallSelfScore}/100` : "n/a"}
+                  <span className="w-12 text-right">
+                    {session.schemeVersion === 0
+                      ? "Legacy"
+                      : session.timekeeperTotal !== null
+                        ? `${session.timekeeperTotal}/5`
+                        : "n/a"}
                   </span>
                   <span className="w-24 text-right text-text">
                     {formatStatusLabel(session.status)}

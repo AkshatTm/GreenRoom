@@ -18,7 +18,7 @@ export { StepperRail, type StepperItem } from "./StepperRail";
 export { TechniqueCard } from "./TechniqueCard";
 export { TimeBar } from "./TimeBar";
 export { TimerDisplay } from "./TimerDisplay";
-export { Toast } from "./Toast";
+export { Toast, type ToastAction } from "./Toast";
 export {
   TranscriptLine,
   type DecoratedWord,

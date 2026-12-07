@@ -120,6 +120,7 @@ export const tauriApi: GreenRoomApi = {
   openDataFolder: () => invoke<void>("open_data_folder"),
   openConfigFolder: () => invoke<void>("open_config_folder"),
   openSessionFolder: (id: string) => invoke<void>("open_session_folder", { id }),
+  openPackFolder: () => invoke<void>("open_pack_folder"),
   openWindowsPrivacySettings: (kind) => invoke<void>("open_windows_privacy_settings", { kind }),
   resolveMediaUrl: (absPath: string) => convertFileSrc(absPath),
 
