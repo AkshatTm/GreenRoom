@@ -1,10 +1,52 @@
-# SpeakMirror v2 — Progress Log
+# Green Room — Progress Log
 
 ## Current State
-- **Active Phase**: All 6 phases complete — Release `v2.0.0` published
-- **Release URL**: https://github.com/AkshatTm/SpeakMirror/releases/tag/v2.0.0
+- **Active Phase**: v3 Phase A — **Pass** (all v2 release blockers resolved and verified)
+- **Previous Release**: `v2.0.0` (broken dev-mode installer; superseded by v3)
 
 ---
+
+## v3 Spec Amendments
+1. **Review keyboard shortcuts (SPEC 10.4, 15.5, 15.6, 15.9)**: `←`/`→` always seek ±5 s outside text boxes (and move cursor inside text boxes); `Alt+←`/`Alt+→` seek ±5 s from anywhere including text boxes; `D` toggles item details on the focused checklist row (single expanded row); `↑`/`↓` choose item; `0`/`1`/`2` rate; `Space` toggles focused red-flag checkbox; hint line updated to `Alt+P play/pause · ←/→ 5 s · ↑/↓ choose item · 0/1/2 rate · D details · Alt+T timestamp`.
+2. **Computed score edge cases (SPEC 10A.2–10A.4)**: `RF-C4`/`RF-C5` use `d = floor(speaking_duration_s)` (same as Timekeeper); when ASR finishes with 0 words transcribed, all four metric bands are `null`, Timekeeper is `0/5`, `RF-C4` is `true`, `RF-C5` is `false`, and Summary/report show `"No speech detected. Check the mic and the transcript."`
+3. **`evaluator_json.previous_focus` (SPEC 11.3)**: when there was no previous focus, `text`, `item_ids`, `done`, and `note` are all `null` (`item_ids` is `null`, not `[]`). When there was a previous focus, `done` is `"yes"`, `"partly"`, or `"no"`.
+4. **`max_topic_skips` storage (SPEC 15.6)**: Settings UI value is stored in SQLite `settings` and defaults to `config/thresholds.json` when unset; the app never edits config files on disk.
+5. **App logo (SPEC 23.1)**: `assets/brand/greenroom-icon.svg` is the single source of truth; app icons and brand assets are derived from it rather than generated from scratch.
+
+---
+
+## v3 Phase A — Fix v2 Release Blockers (**Pass**)
+
+### Changes
+- Updated `scripts/build-installer.ps1` to pass `--features tauri/custom-protocol` to `cargo build --release`.
+- Removed `env!("CARGO_MANIFEST_DIR")` and repo-relative `../../binaries` fallbacks from `src-tauri/src/capture/devices.rs` (`resolve_sidecar_path` resolves strictly from the executable directory).
+- Added `uv-cache` and `uv-python` to `DataDirs` in `src-tauri/src/config_files.rs`; every `uv` invocation in `src-tauri/src/asr/mod.rs` sets `UV_CACHE_DIR`, `UV_PYTHON_INSTALL_DIR`, and `UV_PYTHON_PREFERENCE=only-managed`. Once models are cached under `<data>\models\hub`, the worker always launches with `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1` (and shuts down/restarts offline after Setup downloads).
+- Extracted and tested Rust recording-cap logic (`should_trigger_cap`) in `src-tauri/src/capture/mod.rs` with clean stdin `take()` on cap; removed immediate UI auto-stop in `src/screens/PracticeScreen.tsx` while keeping a 15 s UI safety fallback if `recording://stopped` does not arrive.
+- Removed `tauri-plugin-shell`, `@tauri-apps/plugin-shell`, `.plugin(tauri_plugin_shell::init())`, and `shell:allow-execute` capability. Pinned `tokio = "=1.54.1"` and `tempfile = "=3.27.0"`.
+- Moved v3 `SPEC.md`, `docs/MARKING_SCHEME.md`, `docs/topics.md`, and `assets/brand/greenroom-icon.svg` into place.
+
+### Verification & Gate Evidence
+- `npm run test`: 66/66 passed (`vitest run`)
+- `npm run typecheck`: clean (`tsc --noEmit`)
+- `npm run lint`: clean (`eslint src`)
+- `cargo test --manifest-path src-tauri/Cargo.toml`: 24/24 passed (21 unit + 3 integration, including `rust_cap_stops_real_ffmpeg_process_via_q`, `sidecar_candidates_stay_relative_to_exe_dir`, `uv_env_vars_stay_inside_data_dir`, `worker_env_vars_toggle_offline_flags_and_detect_cached_models`)
+- `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`: clean
+- `pytest tests` (in `asr/`): 4/4 passed
+- **No-dev-server release smoke test**: built `target/release/speakmirror.exe` with `--features tauri/custom-protocol`; confirmed `PORT_1420_LISTENING=False`, `HAS_REPO_BINARIES_PATH=False`, `HAS_EMBEDDED_INDEX_HTML=True`; copied exe + sidecars to an isolated temp folder with `src-tauri/binaries` temporarily renamed away; launched exe and captured rendered Setup screen window (`1294x838`, `WEBVIEW_COUNT=1`).
+- **uv containment proof**: recorded newest depth-2 mtimes in `%LOCALAPPDATA%\uv` (`2026-12-07T11:35:08.7714391Z (builds-v0)`) and `%APPDATA%\uv` (`2026-12-03T10:10:58.2093026Z (python)`), ran bundled `uv.exe sync` into a temp data dir with `UV_CACHE_DIR`, `UV_PYTHON_INSTALL_DIR`, and `UV_PYTHON_PREFERENCE=only-managed` (installed CPython 3.11.16 + `.venv`), and verified both global `uv` mtimes were unchanged.
+
+---
+
+## Needs Akshat (v3 Manual Checks)
+1. **Clean Windows 11 user account**: install `GreenRoom_3.0.0_x64-setup.exe`, run first-run setup, complete one full session, export an evaluator pack.
+2. **5:00 take with visible clap on `I` and `C`**: verify A/V sync and hotkey marks within ±200 ms.
+3. **Mid-take camera disconnect**: unplug/disable webcam during recording, confirm disconnect notice and partial take reaching Review.
+4. **One real 5-minute transcription**: verify fillers and repeats are visible and metrics look accurate.
+5. **Disk space cleanup (optional)**: old v2 `%LOCALAPPDATA%\uv` and `%APPDATA%\uv` folders left from v2 can be deleted by hand to free several GB once v3 setup is complete.
+
+---
+
+## v2 History (Archived — pre-v3)
 
 ## Step 0 — Toolchain, Skills & Repo Setup
 

@@ -66,12 +66,56 @@ struct WorkerMessage {
     message: Option<String>,
 }
 
+pub fn uv_env_vars(dirs: &DataDirs) -> Vec<(String, String)> {
+    vec![
+        (
+            "UV_CACHE_DIR".to_string(),
+            dirs.uv_cache.to_string_lossy().to_string(),
+        ),
+        (
+            "UV_PYTHON_INSTALL_DIR".to_string(),
+            dirs.uv_python.to_string_lossy().to_string(),
+        ),
+        ("UV_PYTHON_PREFERENCE".to_string(), "only-managed".to_string()),
+        (
+            "HF_HOME".to_string(),
+            dirs.models.to_string_lossy().to_string(),
+        ),
+    ]
+}
+
+pub fn has_cached_models(dirs: &DataDirs) -> bool {
+    let hub_dir = dirs.models.join("hub");
+    let Ok(entries) = fs::read_dir(&hub_dir) else {
+        return false;
+    };
+    entries
+        .flatten()
+        .any(|entry| entry.file_name().to_string_lossy().starts_with("models--"))
+}
+
+pub fn worker_env_vars(dirs: &DataDirs, offline: bool) -> Vec<(String, String)> {
+    let mut vars = vec![
+        (
+            "HF_HOME".to_string(),
+            dirs.models.to_string_lossy().to_string(),
+        ),
+        ("PYTHONUNBUFFERED".to_string(), "1".to_string()),
+    ];
+    if offline {
+        vars.push(("HF_HUB_OFFLINE".to_string(), "1".to_string()));
+        vars.push(("TRANSFORMERS_OFFLINE".to_string(), "1".to_string()));
+    }
+    vars
+}
+
 struct WorkerProcess {
     child: Child,
     stdin: ChildStdin,
     stdout: BufReader<ChildStdout>,
     loaded_model: Option<String>,
     loaded_device: Option<String>,
+    offline: bool,
 }
 
 impl WorkerProcess {
@@ -159,7 +203,7 @@ impl AsrManager {
 
     pub fn status(&self, dirs: &DataDirs) -> AppResult<AsrStatus> {
         let env_ready = Self::venv_python_path(dirs).is_file();
-        let model_ready = dirs.models.join("hub").exists();
+        let model_ready = has_cached_models(dirs);
         let (gpu_name, driver_version) = Self::detect_nvidia_gpu();
         let last_error = self.last_error.lock().ok().and_then(|g| g.clone());
 
@@ -213,15 +257,18 @@ impl AsrManager {
     fn ensure_worker_locked<'a>(
         guard: &'a mut Option<WorkerProcess>,
         dirs: &DataDirs,
+        offline: bool,
     ) -> AppResult<&'a mut WorkerProcess> {
-        let alive = match guard.as_mut() {
-            Some(proc) => matches!(proc.child.try_wait(), Ok(None)),
+        let alive_matching = match guard.as_mut() {
+            Some(proc) => proc.offline == offline && matches!(proc.child.try_wait(), Ok(None)),
             None => false,
         };
-        if alive {
+        if alive_matching {
             return Ok(guard.as_mut().unwrap());
         }
-        *guard = None;
+        if let Some(prev) = guard.take() {
+            prev.shutdown();
+        }
 
         Self::sync_worker_sources(dirs)?;
         let python = Self::venv_python_path(dirs);
@@ -231,11 +278,13 @@ impl AsrManager {
             ));
         }
 
-        let mut child = Command::new(&python)
-            .creation_flags(CREATE_NO_WINDOW)
-            .current_dir(&dirs.asr_env)
-            .env("HF_HOME", &dirs.models)
-            .env("PYTHONUNBUFFERED", "1")
+        let mut cmd = Command::new(&python);
+        cmd.creation_flags(CREATE_NO_WINDOW)
+            .current_dir(&dirs.asr_env);
+        for (key, value) in worker_env_vars(dirs, offline) {
+            cmd.env(key, value);
+        }
+        let mut child = cmd
             .args(["-m", "speakmirror_asr.worker"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -271,6 +320,7 @@ impl AsrManager {
             stdout: BufReader::new(stdout),
             loaded_model: None,
             loaded_device: None,
+            offline,
         });
         Ok(guard.as_mut().unwrap())
     }
@@ -280,6 +330,20 @@ impl AsrManager {
         dirs: &DataDirs,
         model: &str,
         device: &str,
+        on_progress: F,
+    ) -> AppResult<(String, String)>
+    where
+        F: FnMut(&str, f64),
+    {
+        self.load_model_with_mode(dirs, model, device, has_cached_models(dirs), on_progress)
+    }
+
+    fn load_model_with_mode<F>(
+        &self,
+        dirs: &DataDirs,
+        model: &str,
+        device: &str,
+        offline: bool,
         mut on_progress: F,
     ) -> AppResult<(String, String)>
     where
@@ -289,7 +353,7 @@ impl AsrManager {
             .worker
             .lock()
             .map_err(|e| AppError::asr(e.to_string()))?;
-        let proc = Self::ensure_worker_locked(&mut guard, dirs)?;
+        let proc = Self::ensure_worker_locked(&mut guard, dirs, offline)?;
         let req = serde_json::json!({
             "id": Uuid::new_v4().to_string(),
             "type": "load",
@@ -331,7 +395,8 @@ impl AsrManager {
             .worker
             .lock()
             .map_err(|e| AppError::asr(e.to_string()))?;
-        let proc = Self::ensure_worker_locked(&mut guard, dirs)?;
+        let offline = has_cached_models(dirs);
+        let proc = Self::ensure_worker_locked(&mut guard, dirs, offline)?;
         if proc.loaded_model.as_deref() != Some(model)
             || proc.loaded_device.as_deref() != Some(device)
         {
@@ -460,10 +525,14 @@ impl AsrManager {
 
         Self::sync_worker_sources(dirs)?;
         let uv = resolve_sidecar_path("uv")?;
-        let sync_out = Command::new(&uv)
+        let mut sync_cmd = Command::new(&uv);
+        sync_cmd
             .creation_flags(CREATE_NO_WINDOW)
-            .current_dir(&dirs.asr_env)
-            .env("HF_HOME", &dirs.models)
+            .current_dir(&dirs.asr_env);
+        for (key, value) in uv_env_vars(dirs) {
+            sync_cmd.env(key, value);
+        }
+        let sync_out = sync_cmd
             .args(["sync", "--frozen", "--no-dev"])
             .output()
             .map_err(|e| AppError::asr(format!("Failed to run uv sync: {e}")))?;
@@ -497,7 +566,7 @@ impl AsrManager {
         });
 
         let (actual_device, actual_model) =
-            self.load_model(dirs, model, target_device, |_, elapsed| {
+            self.load_model_with_mode(dirs, model, target_device, false, |_, elapsed| {
                 let est = (elapsed / 45.0).min(0.95);
                 let _ = on_event.send(AsrSetupEvent {
                     step: "model".to_string(),
@@ -507,6 +576,8 @@ impl AsrManager {
                     size_label: Some("~1.6 GB".to_string()),
                 });
             })?;
+
+        self.shutdown();
 
         let _ = on_event.send(AsrSetupEvent {
             step: "model".to_string(),
@@ -604,5 +675,58 @@ where
             "pong" | "result" => return Ok(parsed),
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config_files::ensure_data_dirs;
+    use tempfile::tempdir;
+
+    #[test]
+    fn uv_env_vars_stay_inside_data_dir() {
+        let tmp = tempdir().unwrap();
+        let dirs = ensure_data_dirs(tmp.path()).unwrap();
+        let vars: std::collections::BTreeMap<String, String> =
+            uv_env_vars(&dirs).into_iter().collect();
+        assert_eq!(
+            vars.get("UV_CACHE_DIR").map(String::as_str),
+            Some(dirs.uv_cache.to_string_lossy().as_ref())
+        );
+        assert_eq!(
+            vars.get("UV_PYTHON_INSTALL_DIR").map(String::as_str),
+            Some(dirs.uv_python.to_string_lossy().as_ref())
+        );
+        assert_eq!(
+            vars.get("UV_PYTHON_PREFERENCE").map(String::as_str),
+            Some("only-managed")
+        );
+        assert_eq!(
+            vars.get("HF_HOME").map(String::as_str),
+            Some(dirs.models.to_string_lossy().as_ref())
+        );
+    }
+
+    #[test]
+    fn worker_env_vars_toggle_offline_flags_and_detect_cached_models() {
+        let tmp = tempdir().unwrap();
+        let dirs = ensure_data_dirs(tmp.path()).unwrap();
+        assert!(!has_cached_models(&dirs));
+        let online: std::collections::BTreeMap<String, String> =
+            worker_env_vars(&dirs, false).into_iter().collect();
+        assert!(!online.contains_key("HF_HUB_OFFLINE"));
+        assert!(!online.contains_key("TRANSFORMERS_OFFLINE"));
+
+        fs::create_dir_all(dirs.models.join("hub").join("models--nyrahealth--CrisperWhisper"))
+            .unwrap();
+        assert!(has_cached_models(&dirs));
+        let offline: std::collections::BTreeMap<String, String> =
+            worker_env_vars(&dirs, true).into_iter().collect();
+        assert_eq!(offline.get("HF_HUB_OFFLINE").map(String::as_str), Some("1"));
+        assert_eq!(
+            offline.get("TRANSFORMERS_OFFLINE").map(String::as_str),
+            Some("1")
+        );
     }
 }

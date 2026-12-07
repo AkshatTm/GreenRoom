@@ -33,6 +33,10 @@ use crate::commands::{DevicesResponse, MicLevelSample, SavingStageEvent};
 use crate::error::{AppError, AppResult};
 use crate::settings::AppSettings;
 
+pub fn should_trigger_cap(current_ms: i64, max_ms: i64, already_triggered: bool) -> bool {
+    !already_triggered && max_ms > 0 && current_ms >= max_ms
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecordingStartedEvent {
@@ -436,11 +440,11 @@ impl CaptureManager {
                             RecordingStartedEvent { t0_ms: current_ms },
                         );
                     }
-                    if !cap_triggered && current_ms >= max_ms {
+                    if should_trigger_cap(current_ms, max_ms, cap_triggered) {
                         cap_triggered = true;
                         stopping_bg.store(true, Ordering::SeqCst);
                         if let Ok(mut stdin_guard) = stdin_bg.lock() {
-                            if let Some(ref mut s) = *stdin_guard {
+                            if let Some(mut s) = stdin_guard.take() {
                                 let _ = s.write_all(b"q\n");
                                 let _ = s.flush();
                             }
@@ -672,4 +676,81 @@ fn spawn_mjpeg_reader(
             }
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rust_cap_triggers_once_at_exact_boundary() {
+        assert!(!should_trigger_cap(19_999, 20_000, false));
+        assert!(should_trigger_cap(20_000, 20_000, false));
+        assert!(should_trigger_cap(20_500, 20_000, false));
+        assert!(!should_trigger_cap(20_500, 20_000, true));
+        assert!(!should_trigger_cap(5_000, 0, false));
+    }
+
+    #[test]
+    fn rust_cap_stops_real_ffmpeg_process_via_q() {
+        let Ok(ffmpeg) = resolve_sidecar_path("ffmpeg") else {
+            return;
+        };
+        let tmp = tempfile::tempdir().unwrap();
+        let out_mp4 = tmp.path().join("cap_test.mp4");
+        let mut child = Command::new(&ffmpeg)
+            .creation_flags(CREATE_NO_WINDOW)
+            .args([
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-re",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=black:s=320x240:r=15:d=30",
+                "-progress",
+                "pipe:2",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "ultrafast",
+                "-movflags",
+                "+frag_keyframe+empty_moov+default_base_moof",
+            ])
+            .arg(&out_mp4)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+
+        let mut stdin = child.stdin.take();
+        let stderr = child.stderr.take().unwrap();
+        let reader = BufReader::new(stderr);
+        let max_ms = 2_000_i64;
+        let mut triggered = false;
+        let mut stopped_at_ms = 0_i64;
+
+        for line in reader.lines().map_while(Result::ok) {
+            if let Some(us) = parse_out_time_us(&line) {
+                let current_ms = us / 1000;
+                if should_trigger_cap(current_ms, max_ms, triggered) {
+                    triggered = true;
+                    stopped_at_ms = current_ms;
+                    if let Some(mut s) = stdin.take() {
+                        let _ = s.write_all(b"q\n");
+                        let _ = s.flush();
+                    }
+                }
+            }
+        }
+        let status = child.wait().unwrap();
+        assert!(triggered);
+        assert!(stopped_at_ms >= max_ms);
+        assert!(stopped_at_ms < 8_000);
+        assert!(status.success());
+        let dur_ms = probe_media_duration_ms(&ffmpeg, &out_mp4).unwrap();
+        assert!((1_500..=6_000).contains(&dur_ms));
+    }
 }

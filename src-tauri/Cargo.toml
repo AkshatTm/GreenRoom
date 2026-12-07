@@ -16,7 +16,6 @@ tauri-build = { version = "=2.8.0", features = [] }
 tauri = { version = "=2.13.0", features = ["protocol-asset"] }
 tauri-plugin-dialog = "=2.9.0"
 tauri-plugin-opener = "=2.7.3"
-tauri-plugin-shell = "=2.6.0"
 rusqlite = { version = "=0.43.0", features = ["bundled"] }
 rusqlite_migration = "=2.9.0"
 serde = { version = "=1.0.229", features = ["derive"] }
@@ -27,8 +26,8 @@ thiserror = "=2.0.21"
 anyhow = "=1.0.105"
 cpal = "=0.18.2"
 trash = "=5.4.0"
-tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "process", "io-util"] }
+tokio = { version = "=1.54.1", features = ["rt-multi-thread", "sync", "time", "process", "io-util"] }
 
 [dev-dependencies]
 insta = "=1.49.0"
-tempfile = "3"
+tempfile = "=3.27.0"

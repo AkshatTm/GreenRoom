@@ -9,18 +9,27 @@ use crate::error::{AppError, AppResult};
 
 pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-pub fn resolve_sidecar_path(base_name: &str) -> AppResult<PathBuf> {
+pub fn sidecar_candidates(exe_dir: &Path, base_name: &str) -> Vec<PathBuf> {
     let target_name = format!("{base_name}-x86_64-pc-windows-msvc.exe");
     let plain_name = format!("{base_name}.exe");
+    let mut candidates = vec![
+        exe_dir.join(&plain_name),
+        exe_dir.join(&target_name),
+        exe_dir.join("binaries").join(&target_name),
+    ];
+    if cfg!(test) {
+        if let Some(parent) = exe_dir.parent() {
+            candidates.push(parent.join(&plain_name));
+            candidates.push(parent.join(&target_name));
+        }
+    }
+    candidates
+}
 
+pub fn resolve_sidecar_path(base_name: &str) -> AppResult<PathBuf> {
     if let Ok(exe_path) = std::env::current_exe() {
         if let Some(exe_dir) = exe_path.parent() {
-            for candidate in [
-                exe_dir.join(&plain_name),
-                exe_dir.join(&target_name),
-                exe_dir.join("binaries").join(&target_name),
-                exe_dir.join("..").join("..").join("binaries").join(&target_name),
-            ] {
+            for candidate in sidecar_candidates(exe_dir, base_name) {
                 if candidate.is_file() {
                     return Ok(candidate);
                 }
@@ -28,15 +37,8 @@ pub fn resolve_sidecar_path(base_name: &str) -> AppResult<PathBuf> {
         }
     }
 
-    let manifest_candidate = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("binaries")
-        .join(&target_name);
-    if manifest_candidate.is_file() {
-        return Ok(manifest_candidate);
-    }
-
     Err(AppError::capture(format!(
-        "Bundled {base_name} executable not found. Run scripts/fetch-sidecars.ps1."
+        "Bundled {base_name} executable not found next to the application binary."
     )))
 }
 
@@ -185,5 +187,16 @@ Error opening input file dummy.
         assert_eq!(mics.len(), 2);
         assert_eq!(mics[0].name, "Microphone Array (Realtek(R) Audio)");
         assert_eq!(mics[1].name, "Headset (realme Buds Air8)");
+    }
+
+    #[test]
+    fn sidecar_candidates_stay_relative_to_exe_dir() {
+        let exe_dir = Path::new(r"C:\Program Files\TestApp");
+        let list = sidecar_candidates(exe_dir, "ffmpeg");
+        assert!(list.iter().any(|p| p == &exe_dir.join("ffmpeg.exe")));
+        assert!(list
+            .iter()
+            .any(|p| p == &exe_dir.join("ffmpeg-x86_64-pc-windows-msvc.exe")));
+        assert!(!list.iter().any(|p| p.to_string_lossy().contains("src-tauri")));
     }
 }

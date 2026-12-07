@@ -94,6 +94,8 @@ pub fn ensure_data_dirs(data_dir: &Path) -> AppResult<DataDirs> {
     let sessions_dir = data_dir.join("sessions");
     let logs_dir = data_dir.join("logs");
     let asr_env_dir = data_dir.join("asr-env");
+    let uv_cache_dir = data_dir.join("uv-cache");
+    let uv_python_dir = data_dir.join("uv-python");
     let models_dir = data_dir.join("models");
     for dir in [
         data_dir,
@@ -101,6 +103,8 @@ pub fn ensure_data_dirs(data_dir: &Path) -> AppResult<DataDirs> {
         &sessions_dir,
         &logs_dir,
         &asr_env_dir,
+        &uv_cache_dir,
+        &uv_python_dir,
         &models_dir,
     ] {
         fs::create_dir_all(dir)?;
@@ -112,6 +116,8 @@ pub fn ensure_data_dirs(data_dir: &Path) -> AppResult<DataDirs> {
         sessions: sessions_dir,
         logs: logs_dir,
         asr_env: asr_env_dir,
+        uv_cache: uv_cache_dir,
+        uv_python: uv_python_dir,
         models: models_dir,
     })
 }
@@ -123,5 +129,7 @@ pub struct DataDirs {
     pub sessions: PathBuf,
     pub logs: PathBuf,
     pub asr_env: PathBuf,
+    pub uv_cache: PathBuf,
+    pub uv_python: PathBuf,
     pub models: PathBuf,
 }

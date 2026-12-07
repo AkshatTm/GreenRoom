@@ -13,7 +13,7 @@ if (-not $SkipCargoBuild) {
     try {
         npm run build
         if ($LASTEXITCODE -ne 0) { throw "Frontend build failed" }
-        cargo build --release --manifest-path src-tauri/Cargo.toml
+        cargo build --release --features tauri/custom-protocol --manifest-path src-tauri/Cargo.toml
         if ($LASTEXITCODE -ne 0) { throw "Rust release build failed" }
     } finally {
         Pop-Location

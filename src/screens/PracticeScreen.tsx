@@ -388,8 +388,8 @@ export function PracticeScreen() {
         thresholds.max_recording_seconds,
         thresholds.recording_cap_warning_seconds,
       );
-      if (cap === "warning") setCapWarningVisible(true);
-      if (cap === "capped") {
+      if (cap === "warning" || cap === "capped") setCapWarningVisible(true);
+      if (elapsed >= thresholds.max_recording_seconds + 15) {
         window.clearInterval(id);
         void finishRecording(null);
       }
