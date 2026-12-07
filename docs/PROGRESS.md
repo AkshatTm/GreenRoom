@@ -1,8 +1,8 @@
 # Green Room — Progress Log
 
 ## Current State
-- **Active Phase**: v3 Phase E — **Pass** (v3 screens, Gallery, Visual QA at 1280×800 & 1100×720, 18 fresh screenshots)
-- **Previous Release**: `v2.0.0` (broken dev-mode installer; superseded by v3)
+- **Active Phase**: v3 Phase F — **Pass (pending manual)** (Documentation, CI, Installer `3.0.0`, Offline Install & Migration Smoke Test, Release `v3.0.0`)
+- **Release**: `v3.0.0` (supersedes broken `v2.0.0` dev-mode installer)
 
 ---
 
@@ -12,6 +12,36 @@
 3. **`evaluator_json.previous_focus` (SPEC 11.3)**: when there was no previous focus, `text`, `item_ids`, `done`, and `note` are all `null` (`item_ids` is `null`, not `[]`). When there was a previous focus, `done` is `"yes"`, `"partly"`, or `"no"`.
 4. **`max_topic_skips` storage (SPEC 15.6)**: Settings UI value is stored in SQLite `settings` and defaults to `config/thresholds.json` when unset; the app never edits config files on disk.
 5. **App logo (SPEC 23.1)**: `assets/brand/greenroom-icon.svg` is the single source of truth; app icons and brand assets are derived from it rather than generated from scratch.
+
+---
+
+## v3 Phase F — Documentation, CI, Installer & Release `v3.0.0` (**Pass (pending manual)**)
+
+### Changes
+- Completed the full SPEC Section 24.2 documentation suite (every file linked from `README.md`, one-line purpose at top, Mermaid diagrams, zero placeholders/TODOs):
+  - Root: `README.md`, `LICENSE` (MIT), `THIRD_PARTY_NOTICES.md` (FFmpeg 9.1 GPL-3.0 + source link, CrisperWhisper non-commercial weights, uv, PyTorch, Inter OFL, direct deps), `CHANGELOG.md` (1.0.0, 2.0.0 known issue, 3.0.0 listing every Section 0.1 change), `CONTRIBUTING.md`, `SECURITY.md`.
+  - `docs/`: `USER_GUIDE.md`, `ARCHITECTURE.md` (Mermaid system, capture sequence, processing state diagrams), `DATA_MODEL.md` (Mermaid status lifecycle, tables, migrations, settings), `CONFIG.md`, `SCORING.md` (worked numerical example), `ASR.md`, `DEVELOPMENT.md`, `TESTING.md`, `RELEASING.md`, `TROUBLESHOOTING.md`, `BRAND.md`.
+  - ADRs: `docs/adr/0001-native-capture-with-ffmpeg.md`, `0002-crisperwhisper-python-worker.md`, `0003-custom-nsis-script.md`, `0004-topic-cycles.md`, `0005-rename-to-green-room.md`.
+  - GitHub templates & CI: `.github/ISSUE_TEMPLATE/bug_report.md`, `.github/ISSUE_TEMPLATE/feature_request.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/workflows/ci.yml` (`windows-latest`, zero `#` comments).
+- Verified version `3.0.0` across `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `asr/pyproject.toml`, `src-tauri/installer.nsi`, `scripts/build-installer.ps1`, About screen, and Report v3.
+- Built per-user NSIS installer via `npm run build:installer` (`cargo build --release --features tauri/custom-protocol` + NSIS 3.13):
+  - `dist/release/GreenRoom_3.0.0_x64-setup.exe`: **45,770,535 bytes** (43.65 MB, compressed 27.3% from 167.6 MB)
+  - SHA-256 (`dist/release/SHA256SUMS.txt`): `1d9e33c6f15b41c1f0cd15eb375851c14ddc84881c0a6af2646e1ea0be97360b`
+- Completed local offline install & live v2→v3 migration smoke test:
+  - Verified `PORT_1420_LISTENING=False` and `HAS_REPO_BINARIES_PATH=False` on installed `%LOCALAPPDATA%\GreenRoom\GreenRoom.exe`.
+  - Ran `GreenRoom_3.0.0_x64-setup.exe /S` (`INSTALLER_EXIT=0`), verified all bundled files (`GreenRoom.exe`, `ffmpeg.exe`, `uv.exe`, 7 `config/*.json`, `resources/selftest.wav`, `resources/MARKING_SCHEME.md`) and `HKCU\...\Uninstall\GreenRoom` (`DisplayVersion = 3.0.0`).
+  - Launched `%LOCALAPPDATA%\GreenRoom\GreenRoom.exe` with no dev server running: captured rendered v3 Home window (`1294×838`, dark titlebar + brand icon + sidebar logo + embedded React UI); live migration checkpointed and copied `%APPDATA%\com.akshattomar.speakmirror` to `%APPDATA%\com.akshattomar.greenroom` (preserving `models/`, creating `config/backup-v2/` + 7 v3 configs) and renamed the old folder to `com.akshattomar.speakmirror.migrated-2026-12-07`.
+
+### Verification & Gate Evidence
+- `npm run test`: 68/68 passed (`vitest run`)
+- `npm run typecheck`: clean (`tsc --noEmit`)
+- `npm run lint`: clean (`eslint src`)
+- `cargo test --manifest-path src-tauri/Cargo.toml`: 47/47 passed (22 unit + 25 integration, including `rename_audit`)
+- `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`: clean
+- `uv run --group dev pytest tests` (in `asr/`): 4/4 passed; CI command (`uv run --no-project --with pytest==9.2.0 pytest tests` with `PYTHONPATH=.`): 4/4 passed
+- `cargo llvm-cov`: `scoring/mod.rs` 100.00% (`211/211` lines), `metrics/mod.rs` 98.60% (`352/357` lines, 0 uncovered source lines)
+- Static audits: 0 code comments across all source files, 0 missing docs in SPEC 24.2, 0 TODO/placeholder hits.
+- **Manual items deferred**: clean Windows 11 user account install, GitHub social preview image upload (`assets/brand/greenroom-social-preview.png` — GitHub web UI only), and hardware/voice checks under Needs Akshat.
 
 ---
 
@@ -132,11 +162,13 @@
 ---
 
 ## Needs Akshat (v3 Manual Checks)
-1. **Clean Windows 11 user account**: install `GreenRoom_3.0.0_x64-setup.exe`, run first-run setup, complete one full session, export an evaluator pack.
-2. **5:00 take with visible clap on `I` and `C`**: verify A/V sync and hotkey marks within ±200 ms.
-3. **Mid-take camera disconnect**: unplug/disable webcam during recording, confirm disconnect notice and partial take reaching Review.
-4. **One real 5-minute transcription**: verify fillers and repeats are visible and metrics look accurate.
-5. **Disk space cleanup (optional)**: old v2 `%LOCALAPPDATA%\uv` and `%APPDATA%\uv` folders left from v2 can be deleted by hand to free several GB once v3 setup is complete.
+1. **Clean Windows 11 user account**: download and install `GreenRoom_3.0.0_x64-setup.exe` on a fresh Windows 11 account (no repo, no dev server), complete first-run Setup, run one full session (Device check → Topic → Research → Speak → 3-pass Review → Focus check → Summary), click **Save evaluator pack…**, and verify the `.mp3` plays and the report JSON parses.
+2. **5:00 take with visible clap on `I` and `C`**: record a full 5-minute speech, clap visibly while pressing `I` and `C`, and verify A/V playback sync and hotkey marks within ±200 ms.
+3. **Mid-take camera disconnect**: unplug or disable the webcam during recording, confirm the disconnect banner appears, and confirm the partial take reaches Review.
+4. **One real 5-minute transcription**: speak naturally with deliberate `um`/`uh` fillers and repeats over 5 minutes; confirm fillers and repeats appear verbatim in the transcript and metrics match manual counts.
+5. **Upgrade test with existing v2 sessions**: if you have another machine or backup with SpeakMirror 2.0.0 installed and recorded v2 sessions, run `GreenRoom_3.0.0_x64-setup.exe`, confirm the optional SpeakMirror removal checkbox works, and confirm old v2 sessions open as `Legacy`. (On this dev machine, folder migration from `com.akshattomar.speakmirror` to `com.akshattomar.greenroom` with `.migrated-2026-12-07` rename was verified live.)
+6. **Upload GitHub social preview image**: open `https://github.com/AkshatTm/GreenRoom/settings`, scroll to **Social preview**, click **Edit → Upload an image**, and upload `assets/brand/greenroom-social-preview.png` (1280×640).
+7. **Disk space cleanup (optional)**: once v3 Setup completes, you can delete old `%LOCALAPPDATA%\uv`, `%APPDATA%\uv`, and `%APPDATA%\com.akshattomar.speakmirror.migrated-2026-12-07` by hand to free several GB.
 
 ---
 

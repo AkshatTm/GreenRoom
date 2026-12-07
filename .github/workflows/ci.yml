@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run frontend checks
+        run: |
+          npm run typecheck
+          npm run lint
+          npm run test
+          npm run build
+
+      - name: Fetch verified sidecars
+        run: powershell -ExecutionPolicy Bypass -File scripts/fetch-sidecars.ps1
+
+      - name: Run Rust tests and clippy
+        run: |
+          cargo test --manifest-path src-tauri/Cargo.toml
+          cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+
+      - name: Run Python ASR protocol tests
+        run: |
+          $uv = (Resolve-Path "src-tauri/binaries/uv-x86_64-pc-windows-msvc.exe").Path
+          Push-Location asr
+          try {
+            $env:PYTHONPATH = (Get-Location).Path
+            & $uv run --no-project --with pytest==9.2.0 pytest tests
+          } finally {
+            Pop-Location
+          }
