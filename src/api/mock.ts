@@ -687,7 +687,7 @@ function latestNextFocus(): string | null {
 
 export const mockApi: GreenRoomApi = {
   appInfo: async (): Promise<AppInfo> => ({
-    version: "4.0.0",
+    version: "4.1.0",
     dataDir: "C:\\Users\\Demo\\AppData\\Roaming\\com.akshattomar.greenroom",
     configDir: "C:\\Users\\Demo\\AppData\\Roaming\\com.akshattomar.greenroom\\config",
     encoder: settings.encoder ?? "h264_nvenc",
@@ -1174,6 +1174,9 @@ export const mockApi: GreenRoomApi = {
     };
   },
 
+  waitForGoogleCode: async () => {
+    throw new Error("Sign-in is off while the app shows sample data.");
+  },
   syncExport: async () => [],
   syncImport: async () => {},
 

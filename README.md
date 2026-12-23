@@ -37,11 +37,11 @@ No account is needed. Signing in syncs text and scores, never recordings: see [d
 
 Requirements: Windows 11 x64, a webcam and a microphone. About 170 MB for the app, plus 4.5 to 6 GB if you install speech recognition. An NVIDIA GPU with 4 GB of memory makes transcription much faster, but the CPU works too.
 
-1. Download `GreenRoom_4.0.0_x64-setup.exe` and `SHA256SUMS.txt` from [Releases](https://github.com/AkshatTm/GreenRoom/releases/latest).
+1. Download `GreenRoom_4.1.0_x64-setup.exe` and `SHA256SUMS.txt` from [Releases](https://github.com/AkshatTm/GreenRoom/releases/latest).
 2. Check that these two values match:
 
    ```powershell
-   Get-FileHash .\GreenRoom_4.0.0_x64-setup.exe -Algorithm SHA256
+   Get-FileHash .\GreenRoom_4.1.0_x64-setup.exe -Algorithm SHA256
    Get-Content .\SHA256SUMS.txt
    ```
 

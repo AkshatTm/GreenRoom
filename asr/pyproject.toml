@@ -1,6 +1,6 @@
 [project]
 name = "greenroom-asr"
-version = "4.0.0"
+version = "4.1.0"
 description = "Local CrisperWhisper ASR worker for Green Room"
 requires-python = ">=3.11,<3.12"
 dependencies = [

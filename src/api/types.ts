@@ -431,6 +431,7 @@ export type GreenRoomApi = {
   saveEvaluatorPack(id: string): Promise<PackExportResult | null>;
   copyReport(id: string): Promise<void>;
   getProgress(): Promise<ProgressData>;
+  waitForGoogleCode(authorizeUrl: string): Promise<string>;
   syncExport(): Promise<SyncSession[]>;
   syncImport(session: SyncSession): Promise<void>;
   deleteSession(id: string): Promise<void>;
