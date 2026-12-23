@@ -3,6 +3,7 @@ export { ChecklistRow } from "./ChecklistRow";
 export { CoverageRow } from "./CoverageRow";
 export { Dialog } from "./Dialog";
 export { EmptyState } from "./EmptyState";
+export { FilterChip } from "./FilterChip";
 export { ItemMultiSelect } from "./ItemMultiSelect";
 export { Kbd } from "./Kbd";
 export { LevelMeter } from "./LevelMeter";

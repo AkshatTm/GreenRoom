@@ -18,8 +18,8 @@ export function TimerDisplay({ label, phase, size, className }: TimerDisplayProp
   return (
     <div
       className={cn(
-        "tabular-nums font-light leading-none tracking-[-0.02em] select-none",
-        size === "speak" ? "text-[128px]" : "text-[96px]",
+        "tabular-nums font-semibold leading-none tracking-[-0.04em] select-none",
+        size === "speak" ? "text-[88px] md:text-[128px]" : "text-[96px]",
         phaseColor[phase],
         className,
       )}
