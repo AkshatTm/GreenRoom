@@ -80,6 +80,10 @@ stateDiagram-v2
 
 ## Module map
 
+### Sync
+
+`src/lib/cloud/sync.ts` compares each session with what was last seen on both sides, through `syncExport`, `syncImport` and `deleteSession` on `GreenRoomApi`, and `src-tauri/src/sync/` implements the desktop side. See [ACCOUNTS.md](ACCOUNTS.md).
+
 ### Frontend (`src/`)
 - `src/api/`: typed `GreenRoomApi` interface (`types.ts`), Tauri IPC adapter (`tauri.ts`), browser adapter (`web.ts`, `VITE_API=web`), and sample-data adapter (`mock.ts`, `VITE_API=mock`).
 - `src/components/ui/`: design-system primitives built strictly on CSS design tokens (`Button`, `Kbd`, `SegmentedRating`, `ChecklistRow`, `PillarHeader`, `RedFlagList`, `NotesGroup`, `TechniqueCard`, `ItemMultiSelect`, `CoverageRow`, `Panel`, `Stage`, `TimerDisplay`, `TimeBar`, `LevelMeter`, `StepperRail`, `StatusChip`, `MetricTile`, `TranscriptLine`, `Toast`, `Dialog`, `EmptyState`).

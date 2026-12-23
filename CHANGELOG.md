@@ -10,10 +10,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 - **A session could restart just as you were about to speak.** Entering the count-in swapped the page layout, which reset the practice screen to Device check. This affected 2.0.0 and 3.0.0.
+- The window no longer freezes while the camera starts or stops, and a camera that never starts now reports why.
+- A failed audio extraction or save no longer loses the take.
 - Going back to research after its timer reached 0:00 started the count-in again, over and over.
 
 ### Added
 - **Browser edition**: the full practice and review flow on the web, with real recording and on-device storage. There is no transcript or speech measurement in the browser. See `docs/WEB.md`.
+- **Optional accounts**: sign in to sync topics, notes, reviews and scores between the browser and Windows. Recordings stay on the device.
+- Delete a session from Home, History, Review or Summary, and several at once in History.
 - Session timers: separate research and speaking times, from 1 to 60 minutes or no limit.
 - Camera modes are negotiated with the device, and a failed recording start can be retried.
 - A 3D stage door on Home that opens during the count-in. It stays still when reduced motion is on.

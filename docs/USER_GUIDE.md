@@ -72,6 +72,14 @@ Tracks your streak, weekly session count, topic bank completion, 7 trend charts 
 
 Configure camera, microphone, resolution (`720p` / `1080p`), framing guide default, max topic skips (`0`–`5`), whether to include `MARKING_SCHEME.md` in evaluator packs, video encoder probe, CrisperWhisper model (`small` / `medium` / `turbo` / `large`) and device (`cuda` / `cpu`), run **Test transcription**, open the data or config folders, review config upgrade notices, or delete all legacy v2 sessions in one step.
 
+## Account and sync
+
+Optional. See [ACCOUNTS.md](ACCOUNTS.md) for what is uploaded and how deletion behaves.
+
+## Deleting sessions
+
+Use the bin on Home, the **Delete** button on Review and Summary, or tick several sessions in History and delete them together. Every delete asks for confirmation.
+
 ## Keyboard shortcuts
 
 Press `?` anywhere outside text inputs and Speak mode to open the in-app shortcuts reference.

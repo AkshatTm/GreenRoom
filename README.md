@@ -4,7 +4,7 @@
 
 # Green Room
 
-Practise a short speech on camera, then review yourself honestly. Green Room runs [in your browser](https://WEBSITE_URL) or as a Windows 11 app, and nothing you record is uploaded.
+Practise a short speech on camera, then review yourself honestly. Green Room runs [in your browser](https://WEBSITE_URL) or as a Windows 11 app, and your recordings are never uploaded.
 
 ![Green Room Home screen](docs/screenshots/home-1280x800.png)
 
@@ -18,9 +18,10 @@ Practise a short speech on camera, then review yourself honestly. Green Room run
 | Progress, streaks and report export | Yes | Yes |
 | Word-for-word transcript with every `um` and `uh` | No | Yes |
 | Pace, pause and filler measurements | No | Yes |
+| Optional account to sync reviews and scores | Yes | Yes |
 | Where recordings live | This browser's storage | `%APPDATA%\com.akshattomar.greenroom\` |
 
-The browser edition has no server. See [docs/WEB.md](docs/WEB.md) for supported browsers and limits.
+No account is needed. Signing in syncs text and scores, never recordings: see [docs/ACCOUNTS.md](docs/ACCOUNTS.md). Supported browsers and limits are in [docs/WEB.md](docs/WEB.md).
 
 ## How a session works
 
@@ -71,7 +72,7 @@ Built with Tauri 2, Rust, React 19, TypeScript, Tailwind CSS 4, Three.js, FFmpeg
 
 | For | Read |
 |---|---|
-| Using the app | [User guide](docs/USER_GUIDE.md), [Browser edition](docs/WEB.md), [Troubleshooting](docs/TROUBLESHOOTING.md) |
+| Using the app | [User guide](docs/USER_GUIDE.md), [Browser edition](docs/WEB.md), [Accounts and sync](docs/ACCOUNTS.md), [Troubleshooting](docs/TROUBLESHOOTING.md) |
 | Marking | [Marking scheme](docs/MARKING_SCHEME.md), [Scoring](docs/SCORING.md), [Topic bank](docs/topics.md) |
 | Building | [Development](docs/DEVELOPMENT.md), [Testing](docs/TESTING.md), [Releasing](docs/RELEASING.md), [Contributing](CONTRIBUTING.md) |
 | How it works | [Architecture](docs/ARCHITECTURE.md), [Data model](docs/DATA_MODEL.md), [Configuration](docs/CONFIG.md), [ASR worker](docs/ASR.md), [Decision records](docs/adr/) |
