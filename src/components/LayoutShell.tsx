@@ -19,16 +19,11 @@ export function LayoutShell({ children }: LayoutShellProps) {
   const { focusMode, streakDays, openShortcuts } = useAppContext();
   const location = useLocation();
 
-  if (focusMode) {
-    return (
-      <div className="flex h-full w-full flex-col overflow-hidden bg-bg">
-        <main className="flex min-h-0 flex-1 flex-col">{children}</main>
-      </div>
-    );
-  }
-
+  // One tree for both modes: swapping trees here would remount the active screen
+  // and wipe a practice session at the moment the count-in starts.
   return (
     <div className="flex h-full w-full overflow-hidden bg-bg">
+      {!focusMode && (
       <aside className="flex w-[216px] shrink-0 flex-col border-r border-border bg-surface-1">
         <div className="px-5 pt-6 pb-6">
           <NavLink
@@ -103,8 +98,9 @@ export function LayoutShell({ children }: LayoutShellProps) {
           </div>
         </div>
       </aside>
+      )}
       <main className="min-w-0 flex-1 overflow-y-auto">
-        <div className="max-w-[1120px] p-8">{children}</div>
+        <div className={focusMode ? "flex h-full flex-col" : "max-w-[1120px] p-8"}>{children}</div>
       </main>
     </div>
   );

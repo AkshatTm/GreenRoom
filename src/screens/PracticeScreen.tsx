@@ -136,6 +136,7 @@ export function PracticeScreen() {
   const speakStartTimeRef = useRef<number | null>(null);
   const researchStartTimeRef = useRef<number | null>(null);
   const researchElapsedRef = useRef(0);
+  const autoAdvancedRef = useRef(false);
   const topicRef = useRef<Topic | null>(topic);
   const notesRef = useRef(researchNotes);
   const researchLengthRef = useRef<number | null>(researchLength);
@@ -194,6 +195,7 @@ export function PracticeScreen() {
   const enterResearch = useCallback(() => {
     researchStartTimeRef.current = null;
     researchElapsedRef.current = 0;
+    autoAdvancedRef.current = false;
     setResearchElapsed(0);
     setResearchPreviewReady(false);
     setPhase("research");
@@ -426,7 +428,9 @@ export function PracticeScreen() {
       researchElapsedRef.current = elapsed;
       setResearchElapsed(elapsed);
       const target = researchLengthRef.current;
-      if (target !== null && elapsed >= target) {
+      // Only once: coming back to research after 0:00 must not relaunch the count-in.
+      if (target !== null && elapsed >= target && !autoAdvancedRef.current) {
+        autoAdvancedRef.current = true;
         window.clearInterval(id);
         enterCountIn();
       }
@@ -460,22 +464,21 @@ export function PracticeScreen() {
       }
     };
     window.addEventListener("keydown", onKeyDown);
+    const endsAt = Date.now() + thresholds.count_in_seconds * 1000;
     const id = window.setInterval(() => {
-      setCountInLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(id);
-          setRecordingError(null);
-          setPhase("speak");
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+      const left = Math.ceil((endsAt - Date.now()) / 1000);
+      if (left > 0) {
+        setCountInLeft(left);
+        return;
+      }
+      window.clearInterval(id);
+      setPhase("speak");
+    }, 100);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.clearInterval(id);
     };
-  }, [phase]);
+  }, [phase, thresholds.count_in_seconds]);
 
   const finishRecording = useCallback(
     async (disconnectMessage: string | null = null) => {
