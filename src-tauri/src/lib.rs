@@ -7,6 +7,7 @@ pub mod error;
 pub mod jobs;
 pub mod metrics;
 pub mod migration;
+pub mod oauth;
 pub mod pack;
 pub mod progress;
 pub mod report;
@@ -247,6 +248,7 @@ pub fn run() {
             commands::delete_legacy_sessions,
             commands::sync_export,
             commands::sync_import,
+            commands::google_sign_in,
             commands::asr_status,
             commands::asr_setup,
             commands::asr_self_test,

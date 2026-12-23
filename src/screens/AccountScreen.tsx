@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { isMockMode, isWeb } from "@/api";
+import { api, isMockMode, isWeb } from "@/api";
 import { useCloud } from "@/components/account/CloudProvider";
 import { useAppContext } from "@/components/AppContext";
 import { Button, Dialog } from "@/components/ui";
 import { googleEnabled, supabase } from "@/lib/cloud/client";
+import { errorMessage } from "@/lib/format";
 
 const field =
   "h-11 w-full rounded-control border border-border bg-surface-1 px-3 text-[14px] text-text placeholder:text-text-faint";
@@ -17,10 +18,11 @@ export function AccountScreen() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [google, setGoogle] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
-    if (!isWeb) return;
+    if (isMockMode) return;
     let active = true;
     void googleEnabled().then((enabled) => active && setGoogle(enabled));
     return () => {
@@ -44,16 +46,35 @@ export function AccountScreen() {
   };
 
   const withGoogle = async () => {
-    const redirectTo = `${window.location.origin}/app/account`;
-    const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
-    if (error) setMessage(error.message);
+    setMessage(null);
+    if (isWeb) {
+      const redirectTo = `${window.location.origin}/app/account`;
+      const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
+      if (error) setMessage(error.message);
+      return;
+    }
+    setWaiting(true);
+    try {
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: "http://127.0.0.1:47623/callback", skipBrowserRedirect: true },
+      });
+      if (error) throw error;
+      const code = await api.waitForGoogleCode(data.url);
+      const exchanged = await supabase.auth.exchangeCodeForSession(code);
+      if (exchanged.error) throw exchanged.error;
+    } catch (error) {
+      setMessage(errorMessage(error, "Google sign-in did not finish."));
+    } finally {
+      setWaiting(false);
+    }
   };
 
   const deleteCloudCopy = async () => {
     if (!session) return;
     setBusy(true);
     const { error } = await supabase.from("sessions").delete().eq("user_id", session.user.id);
-    if (!error) await supabase.auth.signOut();
+    if (!error) await supabase.auth.signOut({ scope: "local" });
     setBusy(false);
     setConfirming(false);
     showToast(error ? error.message : "Synced copy deleted and signed out");
@@ -86,7 +107,7 @@ export function AccountScreen() {
             <Button variant="primary" loading={state.kind === "syncing"} onClick={() => void syncNow()}>
               Sync now
             </Button>
-            <Button onClick={() => void supabase.auth.signOut()}>Sign out</Button>
+            <Button onClick={() => void supabase.auth.signOut({ scope: "local" })}>Sign out</Button>
             <Button variant="ghost" onClick={() => setConfirming(true)}>
               Delete synced copy
             </Button>
@@ -127,7 +148,11 @@ export function AccountScreen() {
               {mode === "in" ? "Sign in" : "Create account"}
             </Button>
           </form>
-          {google && <Button onClick={() => void withGoogle()}>Continue with Google</Button>}
+          {google && (
+            <Button onClick={() => void withGoogle()}>
+              {waiting ? "Finish in your browser, or click to retry" : "Continue with Google"}
+            </Button>
+          )}
           <Button
             variant="ghost"
             onClick={() => {

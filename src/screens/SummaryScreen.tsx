@@ -598,7 +598,9 @@ function SummarySession({ id }: { id: string | undefined }) {
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center p-4 text-center text-[14px] text-text-muted">
-              No video preview for this recording
+              {session.recordingAbsPath
+                ? "No video preview for this recording"
+                : "The recording is on the device that made it. The review is here."}
             </div>
           )}
         </Stage>

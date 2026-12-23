@@ -891,6 +891,20 @@ pub fn open_windows_privacy_settings(kind: String) -> AppResult<()> {
     Ok(())
 }
 
+#[tauri::command(async)]
+pub async fn google_sign_in(app: tauri::AppHandle, url: String) -> AppResult<String> {
+    use tauri_plugin_opener::OpenerExt;
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::oauth::sign_in(&url, |target| {
+            app.opener()
+                .open_url(target, None::<&str>)
+                .map_err(|e| e.to_string())
+        })
+    })
+    .await
+    .map_err(|e| AppError::new("sign_in", e.to_string()))?
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

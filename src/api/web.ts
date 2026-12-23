@@ -580,6 +580,9 @@ export const webApi: GreenRoomApi = {
     };
   },
 
+  waitForGoogleCode: async () => {
+    throw new Error("The browser signs in by redirect.");
+  },
   syncExport: async () =>
     (await loadSessions())
       .filter((s) => s.schemeVersion >= 1)

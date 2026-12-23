@@ -110,6 +110,7 @@ export const tauriApi: GreenRoomApi = {
     invoke<PackExportResult | null>("save_evaluator_pack", { id }),
   copyReport: (id: string) => invoke<void>("copy_report", { id }),
   getProgress: () => invoke<ProgressData>("get_progress"),
+  waitForGoogleCode: (url) => invoke<string>("google_sign_in", { url }),
   syncExport: () => invoke<SyncSession[]>("sync_export"),
   syncImport: (session) => invoke<void>("sync_import", { session }),
   deleteSession: (id: string) => invoke<void>("delete_session", { id }),
