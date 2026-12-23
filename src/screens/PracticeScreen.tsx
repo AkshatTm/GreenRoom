@@ -101,7 +101,7 @@ function DeviceStatus({ ready, children }: { ready: boolean; children: ReactNode
 export function PracticeScreen() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { setFocusMode, showToast, rubric } = useAppContext();
+  const { setFocusMode, showToast, rubric, refreshStreak } = useAppContext();
   const thresholds = rubric.thresholds;
 
   const presetTopic = (location.state as PracticeLocationState)?.presetTopic ?? null;
@@ -503,6 +503,7 @@ export function PracticeScreen() {
           },
           (event) => setSavingStage(event.stage),
         );
+        void refreshStreak();
         navigate(`/review/${sessionId}`, { replace: true });
       } catch (err) {
         const msg = errorMessage(err, "Could not save the recording.");
@@ -510,7 +511,7 @@ export function PracticeScreen() {
         setSaveError(msg);
       }
     },
-    [navigate, showToast],
+    [navigate, showToast, refreshStreak],
   );
 
   useEffect(() => {

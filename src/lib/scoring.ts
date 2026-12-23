@@ -2,8 +2,6 @@ import type { ChecklistsConfig, PillarId } from "./config";
 
 export type Ratings = Record<string, number>;
 
-export const ratingLabels = ["Missing", "Partly", "Strong"] as const;
-
 export function selfScore(ratings: Ratings, itemIds: string[]): number {
   if (itemIds.length === 0) return 0;
   const total = itemIds.reduce((sum, id) => sum + (ratings[id] ?? 0), 0);

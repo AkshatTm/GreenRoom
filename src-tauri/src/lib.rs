@@ -12,6 +12,7 @@ pub mod progress;
 pub mod report;
 pub mod scoring;
 pub mod settings;
+pub mod sync;
 pub mod topics;
 
 use std::sync::Mutex;
@@ -244,6 +245,8 @@ pub fn run() {
             commands::get_progress,
             commands::delete_session,
             commands::delete_legacy_sessions,
+            commands::sync_export,
+            commands::sync_import,
             commands::asr_status,
             commands::asr_setup,
             commands::asr_self_test,

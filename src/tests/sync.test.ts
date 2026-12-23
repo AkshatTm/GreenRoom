@@ -110,6 +110,30 @@ describe("sync", () => {
     expect(rows.get("2")?.deleted).toBe(true);
   });
 
+  it("imports the oldest session first", async () => {
+    const { remote } = cloud();
+    const dated = (id: string, createdAt: string) => ({ ...session(id), createdAt });
+    await run(device([dated("1", "2026-02-01T00:00:00Z"), dated("2", "2026-01-01T00:00:00Z")]), remote);
+    const b = device();
+    await run(b, remote);
+    expect([...b.items.keys()]).toEqual(["2", "1"]);
+  });
+
+  it("settles when a device stores a session slightly differently", async () => {
+    const { remote } = cloud();
+    await run(device([session("1", "a")]), remote);
+    const b = device();
+    b.api.syncImport = async (s) => void b.items.set(s.id, { ...s, focusNote: "" });
+    await run(b, remote);
+    expect(await run(b, remote)).toEqual({ sent: 0, received: 0, removed: 0 });
+    const c = device();
+    await run(c, remote);
+    c.items.set("1", session("1", "newer"));
+    await run(c, remote);
+    await run(b, remote);
+    expect(b.items.get("1")?.nextFocus).toBe("newer");
+  });
+
   it("sends nothing when nothing changed, whatever the key order", async () => {
     const { remote, rows } = cloud();
     const a = device([session("1", "x")]);

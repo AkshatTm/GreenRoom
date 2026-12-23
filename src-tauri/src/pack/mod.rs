@@ -10,6 +10,7 @@ use crate::capture::devices::{resolve_sidecar_path, CREATE_NO_WINDOW};
 use crate::config_files::BUNDLED_MARKING_SCHEME;
 use crate::db::SessionRow;
 use crate::error::{AppError, AppResult};
+use crate::sync::ensure_recorded_here;
 
 static HAS_MP3_ENCODER: OnceLock<bool> = OnceLock::new();
 
@@ -129,6 +130,8 @@ pub fn write_evaluator_pack_with_encoder(
             "Made with the old checklist. Not compatible with Marking Scheme v1.",
         ));
     }
+
+    ensure_recorded_here(&session.recording_file)?;
 
     fs::create_dir_all(dest_dir)?;
     let prefix = session_file_prefix(session);

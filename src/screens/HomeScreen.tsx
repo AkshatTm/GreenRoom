@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { api, type ProgressData, type SessionSummaryRow } from "@/api";
+import { api, isWeb, type ProgressData, type SessionSummaryRow } from "@/api";
 import { useAppContext } from "@/components/AppContext";
 import { DeleteSessionButton } from "@/components/session/DeleteSessionButton";
 import { StageDoor } from "@/components/scene/StageDoor";
@@ -120,6 +120,8 @@ export function HomeScreen() {
     },
   ];
 
+  const shownStats = isWeb ? stats.slice(0, 2) : stats;
+
   return (
     <div className="flex flex-col gap-10">
       <section className="relative -mx-4 -mt-4 min-h-[440px] overflow-hidden md:-mx-8 md:-mt-8">
@@ -151,7 +153,7 @@ export function HomeScreen() {
         aria-busy={loading}
         className={`m-0 grid grid-cols-2 gap-x-6 gap-y-6 transition-opacity duration-[var(--dur-base)] lg:grid-cols-4 ${loading ? "opacity-0" : ""}`}
       >
-        {stats.map((stat) => (
+        {shownStats.map((stat) => (
           <div key={stat.label} className="flex flex-col">
             <dt className="text-[13px] text-text-muted">{stat.label}</dt>
             <dd className="tabular-nums m-0 mt-1 text-[24px] font-semibold tracking-[-0.02em] text-text">
@@ -222,7 +224,7 @@ export function HomeScreen() {
                   </div>
                   <div className="tabular-nums hidden shrink-0 items-center gap-5 text-[13px] text-text-muted sm:flex">
                     <span>{formatDurationMs(session.recordingDurationMs)}</span>
-                    <span className="w-12 text-right">
+                    <span className={isWeb ? "hidden" : "w-12 text-right"}>
                       {session.schemeVersion === 0
                         ? "Legacy"
                         : session.timekeeperTotal !== null

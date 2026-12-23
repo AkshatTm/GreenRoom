@@ -21,12 +21,17 @@ use crate::db::{
     SessionSummaryRow,
 };
 use crate::error::{AppError, AppResult};
-use crate::jobs::{is_session_processing, load_session_results, JobQueue, SessionResults};
+use crate::jobs::{
+    is_session_processing, load_session_results, retry_session, JobQueue, SessionResults,
+};
 use crate::migration::MigrationStatus;
 use crate::pack::{write_evaluator_pack, PackExportResult};
 use crate::progress::load_progress_data;
 use crate::report::{build_and_write_report, copy_text_to_windows_clipboard};
 use crate::settings::{apply_settings_patch, load_settings, AppSettings, SettingsPatch};
+use crate::sync::{
+    ensure_recorded_here, export_sessions, import_session, recording_abs_path, SyncSession,
+};
 use crate::topics::{
     active_cycle_and_used, consume_offered_skips, draw_topic as topics_draw_topic,
     get_topic_state as topics_get_topic_state, parse_plan_line, CategoryCoverage, TopicState,
@@ -234,12 +239,7 @@ fn build_session_detail(state: &AppState, id: &str) -> AppResult<SessionDetail> 
     })?;
     let score = overall_self_score(&reviews, &configs.checklists);
     let session_dir = state.session_dir(id);
-    let recording_abs_path = state
-        .dirs
-        .root
-        .join(&row.recording_file)
-        .to_string_lossy()
-        .to_string();
+    let recording_abs_path = recording_abs_path(&state.dirs.root, &row.recording_file);
     let peaks: Vec<[f32; 2]> = std::fs::read_to_string(session_dir.join("peaks.json"))
         .ok()
         .and_then(|raw| serde_json::from_str(&raw).ok())
@@ -602,11 +602,7 @@ pub fn set_next_focus(
 
 #[tauri::command]
 pub fn retry_processing(state: State<'_, AppState>, id: String) -> AppResult<()> {
-    state.with_db(|conn| {
-        let _ = get_session_row(conn, &id)?;
-        enqueue_job(conn, &id)?;
-        Ok(())
-    })?;
+    state.with_db(|conn| retry_session(conn, &id))?;
     state.jobs.wake();
     Ok(())
 }
@@ -665,6 +661,7 @@ pub async fn save_evaluator_pack(
         let session_dir = state.session_dir(&id);
         let (session_row, report_md, settings) = state.with_db(|conn| {
             let row = get_session_row(conn, &id)?;
+            ensure_recorded_here(&row.recording_file)?;
             let md = build_and_write_report(conn, &session_dir, &id, &configs)?;
             let settings = load_settings(conn)?;
             Ok((row, md, settings))
@@ -770,6 +767,16 @@ pub fn delete_legacy_sessions(state: State<'_, AppState>) -> AppResult<usize> {
         deleted += 1;
     }
     Ok(deleted)
+}
+
+#[tauri::command(async)]
+pub fn sync_export(state: State<'_, AppState>) -> AppResult<Vec<SyncSession>> {
+    state.with_db(export_sessions)
+}
+
+#[tauri::command(async)]
+pub fn sync_import(state: State<'_, AppState>, session: SyncSession) -> AppResult<()> {
+    state.with_db(|conn| import_session(conn, session))
 }
 
 #[tauri::command]
@@ -898,6 +905,33 @@ mod tests {
     }
 
     #[test]
+    fn a_take_from_another_device_can_be_deleted() {
+        let tmp = tempfile::tempdir().unwrap();
+        let conn = crate::db::open_memory_database().unwrap();
+        let id = "3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b";
+        conn.execute(
+            "INSERT INTO sessions (
+                id, session_number, created_at, local_date, topic, topic_category,
+                recording_file, recording_duration_ms
+             ) VALUES (?1, 1, '', '', 'Topic', 'Technology', '', 0)",
+            [id],
+        )
+        .unwrap();
+        let state = super::AppState {
+            db: std::sync::Mutex::new(Some(conn)),
+            dirs: crate::config_files::ensure_data_dirs(tmp.path()).unwrap(),
+            capture: crate::capture::CaptureManager::new(),
+            asr: crate::asr::AsrManager::new(),
+            jobs: crate::jobs::JobQueue::new(),
+            migration: std::sync::Mutex::new(Default::default()),
+        };
+        super::remove_session(&state, id).unwrap();
+        assert!(state
+            .with_db(|conn| crate::db::get_session_row(conn, id))
+            .is_err());
+    }
+
+    #[test]
     fn commands_that_wait_on_processes_run_off_the_main_thread() {
         let source = include_str!("mod.rs").replace("\r\n", "\n");
         for name in [
@@ -911,6 +945,8 @@ mod tests {
             "start_recording",
             "delete_session",
             "delete_legacy_sessions",
+            "sync_export",
+            "sync_import",
         ] {
             let declared = format!("#[tauri::command(async)]\npub fn {name}(");
             assert!(source.contains(&declared), "{name} runs on the main thread");

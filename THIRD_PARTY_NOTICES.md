@@ -32,11 +32,10 @@ FFmpeg is invoked as a separate child process (`ffmpeg.exe`) rather than statica
 | Package | Version | Licence |
 |---|---|---|
 | `@tauri-apps/api` | 2.13.0 | Apache-2.0 OR MIT |
-| `@tauri-apps/plugin-dialog` | 2.9.0 | Apache-2.0 OR MIT |
-| `@tauri-apps/plugin-opener` | 2.7.3 | Apache-2.0 OR MIT |
 | `react` | 19.3.1 | MIT |
 | `react-dom` | 19.3.1 | MIT |
 | `react-router` | 8.5.3 | MIT |
+| `@supabase/supabase-js` | 2.121.0 | MIT |
 | `recharts` | 3.11.3 | MIT |
 | `three` | 0.188.0 | MIT |
 | `lucide-react` | 1.96.0 | ISC |

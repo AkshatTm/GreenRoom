@@ -13,7 +13,7 @@ use crate::capture::postprocess::ensure_audio_wav;
 use crate::commands::AppState;
 use crate::config_files::AppConfigs;
 use crate::db::{
-    get_reviews, get_session_row, mark_session_error, mark_session_processed,
+    enqueue_job, get_reviews, get_session_row, mark_session_error, mark_session_processed,
     mark_session_processing,
 };
 use crate::error::{AppError, AppResult};
@@ -23,6 +23,7 @@ use crate::metrics::{
 };
 use crate::scoring::{compute_manual_pillar_pct, compute_scores, ComputedScores, ManualPillarPct};
 use crate::settings::load_settings;
+use crate::sync::ensure_recorded_here;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -158,6 +159,13 @@ pub fn pop_next_queued_job(conn: &Connection) -> AppResult<Option<(i64, String)>
     )
     .optional()
     .map_err(AppError::from)
+}
+
+pub fn retry_session(conn: &Connection, session_id: &str) -> AppResult<()> {
+    let session = get_session_row(conn, session_id)?;
+    ensure_recorded_here(&session.recording_file)?;
+    enqueue_job(conn, session_id)?;
+    Ok(())
 }
 
 pub fn is_session_processing(conn: &Connection, session_id: &str) -> AppResult<bool> {
