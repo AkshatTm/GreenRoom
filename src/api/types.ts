@@ -197,6 +197,19 @@ export type SessionDetail = {
   job: JobInfo | null;
 };
 
+export type SyncSession = Omit<
+  SessionDetail,
+  | "sessionNumber"
+  | "recordingFile"
+  | "recordingAbsPath"
+  | "peaks"
+  | "cameraName"
+  | "micName"
+  | "encoder"
+  | "overallSelfScore"
+  | "job"
+>;
+
 export type WordTiming = {
   word: string;
   start: number;
@@ -418,6 +431,8 @@ export type GreenRoomApi = {
   saveEvaluatorPack(id: string): Promise<PackExportResult | null>;
   copyReport(id: string): Promise<void>;
   getProgress(): Promise<ProgressData>;
+  syncExport(): Promise<SyncSession[]>;
+  syncImport(session: SyncSession): Promise<void>;
   deleteSession(id: string): Promise<void>;
   deleteLegacySessions(): Promise<number>;
   asrStatus(): Promise<AsrStatus>;

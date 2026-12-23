@@ -1,3 +1,5 @@
+import { CloudProvider } from "@/components/account/CloudProvider";
+import { AccountScreen } from "@/screens/AccountScreen";
 import { BrowserRouter, Route, Routes } from "react-router";
 import { AppProvider } from "@/components/AppContext";
 import { LayoutShell } from "@/components/LayoutShell";
@@ -15,6 +17,7 @@ export function App({ basename }: { basename?: string }) {
   return (
     <BrowserRouter basename={basename}>
       <AppProvider>
+        <CloudProvider>
         <LayoutShell>
           <Routes>
             <Route path="/" element={<HomeScreen />} />
@@ -24,10 +27,12 @@ export function App({ basename }: { basename?: string }) {
             <Route path="/history" element={<HistoryScreen />} />
             <Route path="/progress" element={<ProgressScreen />} />
             <Route path="/settings" element={<SettingsScreen />} />
+            <Route path="/account" element={<AccountScreen />} />
             <Route path="/setup" element={<SetupScreen />} />
             <Route path="/gallery" element={<GalleryScreen />} />
           </Routes>
         </LayoutShell>
+        </CloudProvider>
       </AppProvider>
     </BrowserRouter>
   );

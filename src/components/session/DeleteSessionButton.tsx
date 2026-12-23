@@ -67,7 +67,8 @@ export function DeleteSessionButton({ session, onDeleted, iconOnly = false }: De
         <p className="mt-2 mb-0">
           {isWeb
             ? "The recording and review will be permanently deleted from this browser."
-            : "The recording moves to the Windows Recycle Bin. Its review and scores are deleted."}
+            : "The recording moves to the Windows Recycle Bin. Its review and scores are deleted."}{" "}
+          If you are signed in, it is removed from your other devices too.
         </p>
       </Dialog>
     </>

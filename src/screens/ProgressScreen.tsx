@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import {
   CartesianGrid,
-  LabelList,
   Line,
   LineChart,
   ReferenceArea,
@@ -11,432 +10,380 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { api, type ProgressData, type ProgressPoint } from "@/api";
-import { Button, CoverageRow, EmptyState, MetricTile, Panel } from "@/components/ui";
+import { api, isWeb, type ProgressData, type ProgressPoint } from "@/api";
+import { useAppContext } from "@/components/AppContext";
+import { Button, CoverageRow, EmptyState, MetricTile } from "@/components/ui";
+
+type MetricKey = keyof Pick<
+  ProgressPoint,
+  | "umUhPerMin"
+  | "candidateFillersPerMin"
+  | "repeatsFalseStartsPerMin"
+  | "wpmOverall"
+  | "longPauseCount"
+  | "timekeeperTotal"
+  | "selfScore"
+  | "queenPct"
+  | "princePct"
+  | "princessPct"
+>;
 
 type MetricChartSpec = {
-  key: keyof Pick<
-    ProgressPoint,
-    | "umUhPerMin"
-    | "candidateFillersPerMin"
-    | "repeatsFalseStartsPerMin"
-    | "wpmOverall"
-    | "longPauseCount"
-  >;
+  key: MetricKey;
   title: string;
-  allowDecimals: boolean;
+  note?: string;
+  decimals: number;
+  suffix?: string;
+  ticks?: number[];
   comfortableBand?: [number, number];
 };
 
-const metricChartSpecs: MetricChartSpec[] = [
-  { key: "umUhPerMin", title: "um/uh per min", allowDecimals: true },
+const speechSpecs: MetricChartSpec[] = [
+  {
+    key: "umUhPerMin",
+    title: "um/uh per min",
+    note: "Lower is better",
+    decimals: 1,
+  },
   {
     key: "candidateFillersPerMin",
-    title: "Candidate fillers per min (raw)",
-    allowDecimals: true,
+    title: "Candidate fillers per min",
+    note: "Raw count",
+    decimals: 1,
   },
   {
     key: "repeatsFalseStartsPerMin",
-    title: "Repeats + false starts per min",
-    allowDecimals: true,
+    title: "Repeats and false starts per min",
+    note: "Lower is better",
+    decimals: 1,
   },
   {
     key: "wpmOverall",
     title: "Words per minute",
-    allowDecimals: true,
+    note: "Shaded: comfortable range, 130 to 160",
+    decimals: 0,
     comfortableBand: [130, 160],
   },
-  { key: "longPauseCount", title: "Long pauses", allowDecimals: false },
+  {
+    key: "longPauseCount",
+    title: "Long pauses",
+    note: "Per session",
+    decimals: 0,
+  },
 ];
 
-function makeLastPointLabel(
-  label: string,
-  color: string,
-  lastIndex: number,
-  dy: number,
-) {
-  return function LastPointLabel(props: {
-    x?: number | string;
-    y?: number | string;
-    index?: number;
-  }) {
-    if (props.index !== lastIndex) return null;
-    const x = typeof props.x === "number" ? props.x : Number(props.x ?? 0);
-    const y = typeof props.y === "number" ? props.y : Number(props.y ?? 0);
-    return (
-      <text
-        x={x + 6}
-        y={y + dy}
-        fill={color}
-        fontSize={11}
-        fontWeight={500}
-        textAnchor="start"
-      >
-        {label}
-      </text>
+const axisTick = { fill: "var(--text-muted)", fontSize: 12 };
+
+function TrendChart({
+  spec,
+  points,
+}: {
+  spec: MetricChartSpec;
+  points: ProgressPoint[];
+}) {
+  const measured = points.filter((p) => p[spec.key] !== null);
+  const latest = measured[measured.length - 1];
+  const format = (value: number) =>
+    `${value.toFixed(spec.decimals)}${spec.suffix ?? ""}`;
+  const band = spec.comfortableBand;
+  let ticks = spec.ticks;
+  if (band) {
+    const values = measured.map((p) => p[spec.key] as number);
+    const low = Math.floor((Math.min(band[0], ...values) - 1) / 20) * 20;
+    const high = Math.ceil((Math.max(band[1], ...values) + 1) / 20) * 20;
+    ticks = Array.from(
+      { length: (high - low) / 20 + 1 },
+      (_, i) => low + i * 20,
     );
-  };
+  }
+
+  return (
+    <section className="min-w-0 border-t border-border pt-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="m-0 text-[14px] font-semibold text-text">
+          {spec.title}
+        </h3>
+        {latest && (
+          <span className="tabular-nums shrink-0 text-[13px] text-text-muted">
+            Latest{" "}
+            <span className="text-[16px] font-semibold text-text">
+              {format(latest[spec.key] as number)}
+            </span>
+          </span>
+        )}
+      </div>
+      {spec.note && (
+        <p className="m-0 text-[12px] text-text-muted">{spec.note}</p>
+      )}
+      {!latest ? (
+        <div className="flex h-[180px] items-center justify-center text-[13px] text-text-muted">
+          No data yet.
+        </div>
+      ) : (
+        <div className="mt-3 h-[180px] w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart
+              data={points}
+              margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
+              title={`${spec.title} by session`}
+            >
+              <CartesianGrid stroke="var(--border)" vertical={false} />
+              <XAxis
+                dataKey="sessionNumber"
+                tickFormatter={(n) => `#${String(n)}`}
+                tick={axisTick}
+                tickLine={false}
+                axisLine={{ stroke: "var(--border-strong)" }}
+                padding={{ left: 8, right: 8 }}
+                minTickGap={8}
+              />
+              <YAxis
+                width={32}
+                domain={
+                  ticks ? [ticks[0], ticks[ticks.length - 1]] : [0, "auto"]
+                }
+                ticks={ticks}
+                interval={0}
+                tick={axisTick}
+                tickLine={false}
+                axisLine={false}
+                allowDecimals={spec.decimals > 0}
+              />
+              {band && (
+                <ReferenceArea
+                  y1={band[0]}
+                  y2={band[1]}
+                  fill="var(--surface-2)"
+                />
+              )}
+              <Tooltip
+                cursor={{ stroke: "var(--border-strong)" }}
+                isAnimationActive={false}
+                content={({ active, payload }) => {
+                  const point = payload?.[0]?.payload as
+                    ProgressPoint | undefined;
+                  if (!active || !point || point[spec.key] === null)
+                    return null;
+                  return (
+                    <div className="tabular-nums rounded-control border border-border-strong bg-surface-2 px-3 py-2 text-[12px]">
+                      <div className="text-[16px] font-semibold text-text">
+                        {format(point[spec.key] as number)}
+                      </div>
+                      <div className="text-text-muted">
+                        Session #{point.sessionNumber}
+                      </div>
+                      <div className="text-text-muted">{point.localDate}</div>
+                    </div>
+                  );
+                }}
+              />
+              <Line
+                type="linear"
+                dataKey={spec.key}
+                stroke="var(--cue)"
+                strokeWidth={2}
+                dot={({ key, cx, cy, payload }) =>
+                  payload === latest ? (
+                    <circle
+                      key={key}
+                      cx={cx}
+                      cy={cy}
+                      r={4}
+                      fill="var(--cue)"
+                      stroke="var(--bg)"
+                      strokeWidth={2}
+                    />
+                  ) : (
+                    <g key={key} />
+                  )
+                }
+                activeDot={{
+                  r: 4,
+                  fill: "var(--cue)",
+                  stroke: "var(--bg)",
+                  strokeWidth: 2,
+                }}
+                connectNulls
+                isAnimationActive={false}
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+    </section>
+  );
 }
 
 export function ProgressScreen() {
   const navigate = useNavigate();
+  const { rubric } = useAppContext();
   const [data, setData] = useState<ProgressData | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    async function load() {
-      try {
-        const res = await api.getProgress();
-        setData(res);
-      } finally {
-        setLoading(false);
-      }
+  const load = useCallback(async () => {
+    try {
+      setData(await api.getProgress());
+    } catch {
+      setData(null);
+    } finally {
+      setLoading(false);
     }
-    void load();
   }, []);
 
-  const points = useMemo(() => data?.points ?? [], [data]);
-  const v3Points = useMemo(
-    () => points.filter((p) => p.schemeVersion >= 1),
-    [points],
-  );
-  const v3PillarPoints = useMemo(
-    () => v3Points.filter((p) => p.queenPct !== null),
-    [v3Points],
-  );
-  const v3TimekeeperPoints = useMemo(
-    () => v3Points.filter((p) => p.timekeeperTotal !== null),
-    [v3Points],
-  );
+  useEffect(() => {
+    const timer = window.setTimeout(() => void load(), 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
 
+  const points = data?.points ?? [];
+  const schemePoints = points.filter((p) => p.schemeVersion >= 1);
   const streak = data?.streakDays ?? 0;
 
+  const pillarSpecs: MetricChartSpec[] = (
+    ["queen", "prince", "princess"] as const
+  ).map((id) => {
+    const [name, covers] = (
+      rubric.checklists.pillars.find((p) => p.id === id)?.label ?? id
+    ).split(/\s*—\s*/);
+    return {
+      key: `${id}Pct` as const,
+      title: name,
+      note: covers,
+      decimals: 0,
+      suffix: "%",
+      ticks: [0, 25, 50, 75, 100],
+    };
+  });
+  const overallSpec: MetricChartSpec = isWeb
+    ? {
+        key: "selfScore",
+        title: "Self score",
+        note: "Out of 100",
+        decimals: 0,
+        ticks: [0, 25, 50, 75, 100],
+      }
+    : {
+        key: "timekeeperTotal",
+        title: "Timekeeper",
+        note: "Out of 5",
+        decimals: 0,
+        ticks: [0, 1, 2, 3, 4, 5],
+      };
+  const schemeSpecs = [overallSpec, ...pillarSpecs];
+
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="m-0 text-[28px] font-semibold leading-tight text-text">Progress</h1>
+    <div className="flex flex-col gap-10">
+      <h1 className="m-0 text-[28px] leading-tight font-semibold text-text">
+        Progress
+      </h1>
 
-      <div className="grid max-w-[780px] grid-cols-3 gap-4">
-        <MetricTile
-          label="Streak"
-          value={String(streak)}
-          unit={streak === 1 ? "day" : "days"}
-          loading={loading}
-        />
-        <MetricTile
-          label="Sessions this week"
-          value={String(data?.sessionsThisWeek ?? 0)}
-          loading={loading}
-        />
-        <MetricTile
-          label="Topics done"
-          value={data ? `${data.topicsDone}/${data.topicsTotal}` : "0/150"}
-          detail={data ? `Cycle ${data.topicCycle}` : "Cycle 1"}
-          loading={loading}
-        />
-      </div>
-
-      {!loading && points.length < 2 ? (
+      {!loading && !data ? (
         <EmptyState
-          message="Charts appear after two sessions."
+          message="Your progress could not be loaded."
           action={
-            <Button variant="primary" onClick={() => navigate("/practice")}>
-              Start practice
+            <Button variant="secondary" onClick={() => void load()}>
+              Try again
             </Button>
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {metricChartSpecs.map((spec) => (
-            <Panel key={spec.key} compact>
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="m-0 text-[16px] font-semibold text-text">{spec.title}</h2>
-                {spec.comfortableBand && (
-                  <span className="text-[12px] text-text-muted">Comfortable range (130–160)</span>
+        <>
+          <div className="grid max-w-[640px] grid-cols-3 gap-4">
+            <MetricTile
+              label="Streak"
+              value={String(streak)}
+              unit={streak === 1 ? "day" : "days"}
+              loading={loading}
+            />
+            <MetricTile
+              label="Sessions this week"
+              value={String(data?.sessionsThisWeek ?? 0)}
+              loading={loading}
+            />
+            <MetricTile
+              label="Topics done"
+              value={`${data?.topicsDone ?? 0}/${data?.topicsTotal ?? 150}`}
+              detail={`Cycle ${data?.topicCycle ?? 1}`}
+              loading={loading}
+            />
+          </div>
+
+          {loading ? null : points.length === 0 ? (
+            <EmptyState
+              message="Charts appear after your first reviewed session."
+              action={
+                <Button variant="primary" onClick={() => navigate("/practice")}>
+                  Start practice
+                </Button>
+              }
+            />
+          ) : (
+            <>
+              {points.length === 1 && (
+                <p className="m-0 text-[13px] text-text-muted">
+                  One session so far. A trend appears after the next one.
+                </p>
+              )}
+              {!isWeb && (
+                <div className="flex flex-col gap-4">
+                  <h2 className="m-0 text-[20px] font-semibold text-text">
+                    Speech
+                  </h2>
+                  <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-2">
+                    {speechSpecs.map((spec) => (
+                      <TrendChart key={spec.key} spec={spec} points={points} />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-col gap-4">
+                <h2 className="m-0 text-[20px] font-semibold text-text">
+                  Marking scheme
+                </h2>
+                {schemePoints.length === 0 ? (
+                  <p className="m-0 text-[13px] text-text-muted">
+                    Appears after your first Marking Scheme v1 session.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-2">
+                    {schemeSpecs.map((spec) => (
+                      <TrendChart
+                        key={spec.key}
+                        spec={spec}
+                        points={schemePoints}
+                      />
+                    ))}
+                  </div>
                 )}
               </div>
-              <div className="h-[210px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart
-                    data={points}
-                    margin={{ top: 8, right: 12, bottom: 4, left: -12 }}
-                  >
-                    <CartesianGrid
-                      stroke="var(--border)"
-                      strokeDasharray="3 3"
-                      vertical={false}
-                    />
-                    <XAxis
-                      dataKey="sessionNumber"
-                      stroke="var(--text-muted)"
-                      tick={{ fill: "var(--text-muted)", fontSize: 12 }}
-                      tickLine={false}
-                      axisLine={{ stroke: "var(--border)" }}
-                    />
-                    <YAxis
-                      stroke="var(--text-muted)"
-                      tick={{ fill: "var(--text-muted)", fontSize: 12 }}
-                      tickLine={false}
-                      axisLine={false}
-                      allowDecimals={spec.allowDecimals}
-                    />
-                    {spec.comfortableBand && (
-                      <ReferenceArea
-                        y1={spec.comfortableBand[0]}
-                        y2={spec.comfortableBand[1]}
-                        fill="var(--surface-2)"
-                        fillOpacity={0.9}
-                      />
-                    )}
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "var(--surface-1)",
-                        border: "1px solid var(--border)",
-                        borderRadius: "10px",
-                        fontSize: "12px",
-                        color: "var(--text)",
-                        boxShadow: "none",
-                      }}
-                      labelFormatter={(num) => `Session #${String(num)}`}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey={spec.key}
-                      stroke="var(--cue)"
-                      strokeWidth={1.5}
-                      dot={false}
-                      activeDot={{ r: 4, fill: "var(--cue)", stroke: "var(--bg)", strokeWidth: 2 }}
-                      connectNulls
-                      isAnimationActive={false}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </Panel>
-          ))}
+            </>
+          )}
 
-          <Panel compact>
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="m-0 text-[16px] font-semibold text-text">Timekeeper (0–5)</h2>
-              <span className="text-[12px] text-text-muted">Marking Scheme v1</span>
-            </div>
-            {v3TimekeeperPoints.length < 2 ? (
-              <div className="flex h-[210px] items-center justify-center text-[13px] text-text-muted">
-                Appears after two Marking Scheme v1 sessions.
+          {data && data.perCategory.length > 0 && (
+            <div>
+              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="m-0 text-[20px] font-semibold text-text">
+                  Topic coverage
+                </h2>
+                <span className="tabular-nums text-[13px] text-text-muted">
+                  {data.topicsDone} of {data.topicsTotal} done, cycle{" "}
+                  {data.topicCycle}
+                </span>
               </div>
-            ) : (
-              <div className="h-[210px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart
-                    data={v3TimekeeperPoints}
-                    margin={{ top: 8, right: 12, bottom: 4, left: -12 }}
-                  >
-                    <CartesianGrid
-                      stroke="var(--border)"
-                      strokeDasharray="3 3"
-                      vertical={false}
-                    />
-                    <XAxis
-                      dataKey="sessionNumber"
-                      stroke="var(--text-muted)"
-                      tick={{ fill: "var(--text-muted)", fontSize: 12 }}
-                      tickLine={false}
-                      axisLine={{ stroke: "var(--border)" }}
-                    />
-                    <YAxis
-                      domain={[0, 5]}
-                      ticks={[0, 1, 2, 3, 4, 5]}
-                      stroke="var(--text-muted)"
-                      tick={{ fill: "var(--text-muted)", fontSize: 12 }}
-                      tickLine={false}
-                      axisLine={false}
-                      allowDecimals={false}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "var(--surface-1)",
-                        border: "1px solid var(--border)",
-                        borderRadius: "10px",
-                        fontSize: "12px",
-                        color: "var(--text)",
-                        boxShadow: "none",
-                      }}
-                      labelFormatter={(num) => `Session #${String(num)}`}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="timekeeperTotal"
-                      name="Timekeeper"
-                      stroke="var(--cue)"
-                      strokeWidth={1.5}
-                      dot={false}
-                      activeDot={{ r: 4, fill: "var(--cue)", stroke: "var(--bg)", strokeWidth: 2 }}
-                      connectNulls
-                      isAnimationActive={false}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </Panel>
-
-          <Panel compact className="lg:col-span-2">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="m-0 text-[16px] font-semibold text-text">Manual pillars (%)</h2>
-              <div className="flex flex-wrap items-center gap-4 text-[12px] text-text-muted">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-0.5 w-3 bg-cue" />
-                  👸 Queen
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-0.5 w-3 bg-violet" />
-                  🤴 Prince
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-0.5 w-3 bg-amber" />
-                  👧 Princess
-                </span>
+              <div className="grid grid-cols-1 gap-x-10 gap-y-1 lg:grid-cols-2">
+                {data.perCategory.map((row) => (
+                  <CoverageRow
+                    key={row.category}
+                    category={row.category}
+                    done={row.done}
+                    total={row.total}
+                  />
+                ))}
               </div>
             </div>
-            {v3PillarPoints.length < 2 ? (
-              <div className="flex h-[220px] items-center justify-center text-[13px] text-text-muted">
-                Appears after two Marking Scheme v1 sessions.
-              </div>
-            ) : (
-              <div className="h-[220px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart
-                    data={v3PillarPoints}
-                    margin={{ top: 12, right: 64, bottom: 4, left: -12 }}
-                  >
-                    <CartesianGrid
-                      stroke="var(--border)"
-                      strokeDasharray="3 3"
-                      vertical={false}
-                    />
-                    <XAxis
-                      dataKey="sessionNumber"
-                      stroke="var(--text-muted)"
-                      tick={{ fill: "var(--text-muted)", fontSize: 12 }}
-                      tickLine={false}
-                      axisLine={{ stroke: "var(--border)" }}
-                    />
-                    <YAxis
-                      domain={[0, 100]}
-                      ticks={[0, 25, 50, 75, 100]}
-                      stroke="var(--text-muted)"
-                      tick={{ fill: "var(--text-muted)", fontSize: 12 }}
-                      tickLine={false}
-                      axisLine={false}
-                      allowDecimals={false}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "var(--surface-1)",
-                        border: "1px solid var(--border)",
-                        borderRadius: "10px",
-                        fontSize: "12px",
-                        color: "var(--text)",
-                        boxShadow: "none",
-                      }}
-                      labelFormatter={(num) => `Session #${String(num)}`}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="queenPct"
-                      name="Queen %"
-                      stroke="var(--cue)"
-                      strokeWidth={1.75}
-                      dot={false}
-                      activeDot={{ r: 4, fill: "var(--cue)", stroke: "var(--bg)", strokeWidth: 2 }}
-                      connectNulls
-                      isAnimationActive={false}
-                    >
-                      <LabelList
-                        content={makeLastPointLabel(
-                          "Queen",
-                          "var(--cue)",
-                          v3PillarPoints.length - 1,
-                          4,
-                        )}
-                      />
-                    </Line>
-                    <Line
-                      type="monotone"
-                      dataKey="princePct"
-                      name="Prince %"
-                      stroke="var(--violet)"
-                      strokeWidth={1.75}
-                      dot={false}
-                      activeDot={{
-                        r: 4,
-                        fill: "var(--violet)",
-                        stroke: "var(--bg)",
-                        strokeWidth: 2,
-                      }}
-                      connectNulls
-                      isAnimationActive={false}
-                    >
-                      <LabelList
-                        content={makeLastPointLabel(
-                          "Prince",
-                          "var(--violet)",
-                          v3PillarPoints.length - 1,
-                          4,
-                        )}
-                      />
-                    </Line>
-                    <Line
-                      type="monotone"
-                      dataKey="princessPct"
-                      name="Princess %"
-                      stroke="var(--amber)"
-                      strokeWidth={1.75}
-                      dot={false}
-                      activeDot={{
-                        r: 4,
-                        fill: "var(--amber)",
-                        stroke: "var(--bg)",
-                        strokeWidth: 2,
-                      }}
-                      connectNulls
-                      isAnimationActive={false}
-                    >
-                      <LabelList
-                        content={makeLastPointLabel(
-                          "Princess",
-                          "var(--amber)",
-                          v3PillarPoints.length - 1,
-                          4,
-                        )}
-                      />
-                    </Line>
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </Panel>
-        </div>
-      )}
-
-      {data && data.perCategory.length > 0 && (
-        <Panel>
-          <div className="mb-4 flex items-center justify-between gap-2">
-            <h2 className="m-0 text-[20px] font-semibold text-text">Topic coverage</h2>
-            <span className="tabular-nums text-[12px] text-text-muted">
-              {data.topicsDone}/{data.topicsTotal} done · Cycle {data.topicCycle}
-            </span>
-          </div>
-          <div className="grid grid-cols-1 gap-x-8 gap-y-3 lg:grid-cols-2">
-            {data.perCategory.map((row) => (
-              <CoverageRow
-                key={row.category}
-                category={row.category}
-                done={row.done}
-                total={row.total}
-              />
-            ))}
-          </div>
-        </Panel>
+          )}
+        </>
       )}
     </div>
   );

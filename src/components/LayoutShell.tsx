@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ChartLine, Flame, History, Mic, Settings, type LucideIcon } from "lucide-react";
+import { ChartLine, Flame, History, Mic, Settings, UserRound, type LucideIcon } from "lucide-react";
 import { NavLink, useLocation } from "react-router";
 import brandIconUrl from "@brand/greenroom-icon.svg";
 import { cn } from "@/lib/format";
@@ -9,6 +9,7 @@ const navItems: Array<{ to: string; label: string; icon: LucideIcon; prefixes: s
   { to: "/", label: "Practice", icon: Mic, prefixes: ["/practice"] },
   { to: "/history", label: "History", icon: History, prefixes: ["/history", "/summary", "/review"] },
   { to: "/progress", label: "Progress", icon: ChartLine, prefixes: ["/progress"] },
+  { to: "/account", label: "Account", icon: UserRound, prefixes: [] },
   { to: "/settings", label: "Settings", icon: Settings, prefixes: ["/settings"] },
 ];
 

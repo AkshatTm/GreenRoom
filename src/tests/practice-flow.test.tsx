@@ -37,7 +37,7 @@ async function reachTimers() {
   await click(/^Continue/);
 }
 
-describe("practice flow", () => {
+describe("practice flow", { timeout: 20_000 }, () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);

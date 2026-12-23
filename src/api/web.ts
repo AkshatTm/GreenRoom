@@ -31,6 +31,7 @@ import type {
   GreenRoomApi,
   SessionDetail,
   SessionStatus,
+  SyncSession,
   TopicState,
 } from "./types";
 
@@ -118,6 +119,21 @@ function bankUsage(sessions: StoredSession[]) {
 
 function pick(pool: TopicEntry[]): TopicEntry | undefined {
   return pool[Math.floor(Math.random() * pool.length)];
+}
+
+const DEVICE_FIELDS = [
+  "sessionNumber",
+  "recordingFile",
+  "peaks",
+  "cameraName",
+  "micName",
+  "encoder",
+] as const;
+
+function toSyncSession(stored: StoredSession): SyncSession {
+  return Object.fromEntries(
+    Object.entries(stored).filter(([key]) => !(DEVICE_FIELDS as readonly string[]).includes(key)),
+  ) as SyncSession;
 }
 
 function topicState(draw: { filter: string | null; isSkip: boolean } | null): Promise<TopicState> {
@@ -564,6 +580,27 @@ export const webApi: GreenRoomApi = {
     };
   },
 
+  syncExport: async () =>
+    (await loadSessions())
+      .filter((s) => s.schemeVersion >= 1)
+      .map(toSyncSession),
+  syncImport: (incoming) =>
+    transaction(["sessions"], "readwrite", async (store) => {
+      const sessions = await readSessions(store);
+      const existing = sessions.find((s) => s.id === incoming.id);
+      await request(
+        store("sessions").put({
+          recordingFile: "",
+          peaks: [],
+          cameraName: "",
+          micName: "",
+          encoder: "",
+          sessionNumber: (sessions[0]?.sessionNumber ?? 0) + 1,
+          ...existing,
+          ...incoming,
+        }),
+      );
+    }),
   deleteSession: async (id) => {
     await transaction(["sessions", "recordings"], "readwrite", async (store) => {
       await readSession(store, id);

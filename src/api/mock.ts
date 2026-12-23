@@ -1174,6 +1174,9 @@ export const mockApi: GreenRoomApi = {
     };
   },
 
+  syncExport: async () => [],
+  syncImport: async () => {},
+
   deleteSession: async (id: string) => {
     const existing = sessions.get(id);
     if (existing?.topicSource === "bank" && existing.topicId) {
