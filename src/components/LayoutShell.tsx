@@ -16,8 +16,6 @@ export function LayoutShell({ children }: { children: ReactNode }) {
   const { focusMode, streakDays, openShortcuts } = useAppContext();
   const { pathname } = useLocation();
 
-  // One tree for both modes: swapping trees here would remount the active screen
-  // and wipe a practice session at the moment the count-in starts.
   return (
     <div className="flex h-full w-full flex-col-reverse overflow-hidden bg-bg md:flex-row">
       {!focusMode && (

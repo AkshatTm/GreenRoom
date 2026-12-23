@@ -36,11 +36,12 @@ export function TranscriptLine({
       <button
         type="button"
         onClick={() => onSeek(startSeconds)}
-        className="tabular-nums shrink-0 cursor-pointer border-0 bg-transparent p-0 text-[12px] text-text-faint hover:text-cue"
+        aria-label={`Play from ${formatClock(startSeconds)}`}
+        className="tabular-nums min-h-10 w-10 shrink-0 cursor-pointer self-start rounded-control border-0 bg-transparent p-0 text-left text-[12px] text-text-faint hover:text-cue md:min-h-0"
       >
-        [{formatClock(startSeconds)}]
+        {formatClock(startSeconds)}
       </button>
-      <p className="m-0 flex-1 leading-[1.65] text-text">
+      <p className="m-0 min-w-0 flex-1 break-words leading-[1.65] text-text">
         {words.map((item, idx) => {
           const isCurrent =
             activeTimeSeconds >= item.start && activeTimeSeconds <= item.end;

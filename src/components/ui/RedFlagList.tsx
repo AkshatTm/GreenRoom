@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import type { RedFlagDef } from "@/lib/config";
 import { cn } from "@/lib/format";
 
@@ -22,10 +23,9 @@ export function RedFlagList({
   const checkedSet = new Set(checked);
 
   return (
-    <div className="border-t border-border px-4 py-3">
-      <div className="mb-2 text-[12px] font-medium text-text-muted">
-        Red flags (tick if it happened at least once)
-      </div>
+    <div className="px-4 pt-6 pb-2">
+      <h3 className="m-0 text-[14px] font-semibold text-text">Red flags</h3>
+      <div className="mt-0.5 mb-2 text-[12px] text-text-muted">Tick if it happened at least once</div>
       <div className="flex flex-col">
         {flags.map((flag) => {
           const isAuto = flag.auto !== null;
@@ -38,8 +38,8 @@ export function RedFlagList({
             <label
               key={flag.id}
               className={cn(
-                "flex min-h-10 items-start gap-2.5 rounded-control px-1.5 py-2 transition-colors duration-[var(--dur-fast)]",
-                rowDisabled ? "cursor-default opacity-75" : "cursor-pointer hover:bg-surface-2",
+                "relative flex min-h-10 items-start gap-2.5 rounded-control px-1.5 py-2 transition-colors duration-[var(--dur-fast)]",
+                rowDisabled ? "cursor-default" : "cursor-pointer hover:bg-surface-2",
               )}
             >
               <input
@@ -49,18 +49,18 @@ export function RedFlagList({
                 onChange={() => {
                   if (!rowDisabled) onToggle(flag.id);
                 }}
-                className="sr-only"
+                className="peer sr-only"
               />
               <span
                 aria-hidden="true"
                 className={cn(
-                  "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border text-[11px] font-semibold",
+                  "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border peer-focus-visible:shadow-[var(--focus-ring)]",
                   isChecked
                     ? "border-tally bg-tally/16 text-tally"
                     : "border-border-strong bg-surface-2 text-transparent",
                 )}
               >
-                ✓
+                <Check size={12} strokeWidth={3} />
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex flex-wrap items-center gap-2 text-[14px] leading-snug text-text">
@@ -69,7 +69,7 @@ export function RedFlagList({
                   </span>
                   <span>{flag.label}</span>
                   {isAuto && (
-                    <span className="inline-flex h-5 items-center rounded-pill border border-border-strong bg-surface-3 px-2 text-[11px] font-medium text-text-muted">
+                    <span className="text-[12px] text-text-muted">
                       Automatic
                     </span>
                   )}

@@ -1,5 +1,3 @@
-/* Green Room v4: neutral black and white. Colour only ever carries a signal:
-   green = passed, amber = time is short, red = live or failed, violet = repeats. */
 :root {
   --bg: #080808;
   --surface-1: #111111;

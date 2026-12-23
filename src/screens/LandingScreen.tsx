@@ -49,7 +49,6 @@ function Included({ value }: { value: boolean }) {
   );
 }
 
-/** Public page of the website build. The desktop app never renders it. */
 export function LandingScreen() {
   const [open, setOpen] = useState(0.3);
 

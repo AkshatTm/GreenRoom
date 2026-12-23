@@ -3,6 +3,7 @@ import { Circle, CircleCheck } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import {
   api,
+  isWeb,
   type AppInfo,
   type AppSettings,
   type DevicesResponse,
@@ -147,6 +148,7 @@ export function PracticeScreen() {
   const [recordingAttempt, setRecordingAttempt] = useState(0);
   const [speakElapsed, setSpeakElapsed] = useState(0);
   const [marks, setMarks] = useState<Marks>(emptyMarks);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [capWarningVisible, setCapWarningVisible] = useState(false);
   const [disconnectBanner, setDisconnectBanner] = useState<string | null>(null);
 
@@ -155,6 +157,7 @@ export function PracticeScreen() {
   const speakStartTimeRef = useRef<number | null>(null);
   const researchStartTimeRef = useRef<number | null>(null);
   const researchElapsedRef = useRef(0);
+  const deviceRunRef = useRef(0);
   const autoAdvancedRef = useRef(false);
   const topicRef = useRef<Topic | null>(topic);
   const notesRef = useRef(researchNotes);
@@ -188,6 +191,7 @@ export function PracticeScreen() {
   }, [phase, setFocusMode]);
 
   const stopPreviewAndMic = useCallback(async () => {
+    deviceRunRef.current += 1;
     await Promise.allSettled([api.stopPreview(), api.stopMicMeter()]);
   }, []);
 
@@ -219,6 +223,9 @@ export function PracticeScreen() {
   }, [stopPreviewAndMic, thresholds.count_in_seconds]);
 
   const startDeviceStreams = useCallback(async () => {
+    deviceRunRef.current += 1;
+    const run = deviceRunRef.current;
+    const isStale = () => run !== deviceRunRef.current;
     setDeviceError(null);
     setHasReceivedFrame(false);
     setMicPassed(false);
@@ -231,6 +238,7 @@ export function PracticeScreen() {
         api.getTopicState().catch(() => null),
         api.listSessions().catch(() => []),
       ]);
+      if (isStale()) return;
       setInfo(appInfo);
       setDevices(devList);
       setSettings(currentSettings);
@@ -254,12 +262,14 @@ export function PracticeScreen() {
         setPreviousFocus(null);
       }
 
+      if (isStale()) return;
       if (devList.cameras.length > 0) {
         await api.startPreview((bytes) => {
           setFrame(bytes);
           setHasReceivedFrame(true);
         });
       }
+      if (isStale()) return;
       if (devList.mics.length > 0) {
         await api.startMicMeter((sample) => {
           setMicDbfs(sample.dbfs);
@@ -269,6 +279,7 @@ export function PracticeScreen() {
         });
       }
     } catch (err) {
+      if (isStale()) return;
       const msg = errorMessage(err, "Could not open camera or microphone.");
       setDeviceError(msg);
     }
@@ -390,6 +401,7 @@ export function PracticeScreen() {
           setFrame(bytes);
           setResearchPreviewReady(true);
         });
+        if (!active) return;
         await api.startMicMeter((sample) => {
           if (active) setMicDbfs(sample.dbfs);
         });
@@ -413,7 +425,6 @@ export function PracticeScreen() {
       researchElapsedRef.current = elapsed;
       setResearchElapsed(elapsed);
       const target = researchLengthRef.current;
-      // Only once: coming back to research after 0:00 must not relaunch the count-in.
       if (target !== null && elapsed >= target && !autoAdvancedRef.current) {
         autoAdvancedRef.current = true;
         window.clearInterval(id);
@@ -473,6 +484,7 @@ export function PracticeScreen() {
         setDisconnectBanner(disconnectMessage);
         showToast(disconnectMessage);
       }
+      setSaveError(null);
       setPhase("saving");
       setSavingStage("finalising");
       const activeTopic = topicRef.current;
@@ -494,11 +506,8 @@ export function PracticeScreen() {
         navigate(`/review/${sessionId}`, { replace: true });
       } catch (err) {
         const msg = errorMessage(err, "Could not save the recording.");
-        showToast(msg);
         stoppingRef.current = false;
-        setRecordingLive(false);
-        setRecordingError(msg);
-        setPhase("speak");
+        setSaveError(msg);
       }
     },
     [navigate, showToast],
@@ -582,6 +591,13 @@ export function PracticeScreen() {
     showToast,
     thresholds.max_recording_seconds,
   ]);
+
+  useEffect(() => {
+    if (!isWeb || (phase !== "speak" && phase !== "saving")) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [phase]);
 
   useEffect(() => {
     if (phase !== "speak" || !recordingLive) return;
@@ -679,7 +695,7 @@ export function PracticeScreen() {
         <div className="flex items-center justify-between gap-4">
           <h1 className="m-0 text-[28px] font-semibold leading-tight text-text">Device check</h1>
           <div className="flex items-center gap-3">
-            {info && info.encoder !== "h264_nvenc" && (
+            {!isWeb && info && info.encoder !== "h264_nvenc" && (
               <span className="text-[12px] text-text-faint">Using CPU encoding</span>
             )}
             <Button
@@ -784,7 +800,7 @@ export function PracticeScreen() {
                   >
                     Retry
                   </Button>
-                  {isPrivacyBlocked && (
+                  {!isWeb && isPrivacyBlocked && (
                     <>
                       <Button
                         variant="secondary"
@@ -1365,7 +1381,9 @@ export function PracticeScreen() {
   return (
     <div className="flex min-h-[540px] items-center justify-center">
       <Panel className="w-full max-w-[440px]">
-        <h1 className="m-0 text-[20px] font-semibold text-text">Saving your take</h1>
+        <h1 className="m-0 text-[20px] font-semibold text-text">
+          {saveError ? "Your take is not saved yet" : "Saving your take"}
+        </h1>
         <div className="mt-4 flex flex-col gap-3">
           {savingSteps.map((step, idx) => {
             const doneStep = savingStage === "done" || idx < currentIdx;
@@ -1384,6 +1402,21 @@ export function PracticeScreen() {
             );
           })}
         </div>
+        {saveError && (
+          <div className="mt-6 flex flex-col gap-4 border-t border-border pt-5">
+            <p role="alert" className="m-0 text-[14px] text-text">
+              {saveError}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="primary" onClick={() => void finishRecording(null)}>
+                Try saving again
+              </Button>
+              <Button variant="ghost" onClick={() => setPhase("research")}>
+                Discard and go back
+              </Button>
+            </div>
+          </div>
+        )}
       </Panel>
     </div>
   );

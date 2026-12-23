@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type WaveformCanvasProps = {
   peaks: Array<[number, number]>;
@@ -14,6 +14,18 @@ export function WaveformCanvas({
   onSeek,
 }: WaveformCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const [size, setSize] = useState("");
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() =>
+      setSize(`${canvas.clientWidth}x${canvas.clientHeight}`),
+    );
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [peaks.length]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -68,7 +80,15 @@ export function WaveformCanvas({
 
     ctx.fillStyle = textColor;
     ctx.fillRect(Math.max(0, Math.min(width - 1, playheadX)), 0, 1, height);
-  }, [peaks, currentTime, duration]);
+  }, [peaks, currentTime, duration, size]);
+
+  if (peaks.length === 0) {
+    return (
+      <div className="flex min-h-0 w-full flex-1 items-center justify-center text-[14px] text-text-muted">
+        Waveform not ready
+      </div>
+    );
+  }
 
   return (
     <canvas
@@ -79,7 +99,8 @@ export function WaveformCanvas({
         const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
         onSeek(ratio * duration);
       }}
-      className="block h-full w-full cursor-pointer"
+      aria-hidden="true"
+      className="block min-h-0 w-full flex-1 cursor-pointer"
     />
   );
 }

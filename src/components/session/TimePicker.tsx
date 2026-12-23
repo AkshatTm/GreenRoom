@@ -11,7 +11,6 @@ type TimePickerProps = {
   summary: string;
 };
 
-/** Preset chips plus a custom 1 to 60 minute field. `null` means no limit. */
 export function TimePicker({ title, presets, value, onChange, summary }: TimePickerProps) {
   const [custom, setCustom] = useState("");
 

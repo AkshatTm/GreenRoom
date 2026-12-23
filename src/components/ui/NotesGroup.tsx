@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { formatClock } from "@/lib/timer";
 
 export function insertTimestampAtCursor(
@@ -46,6 +46,10 @@ export function NotesGroup({
     el.style.height = `${Math.min(200, Math.max(72, el.scrollHeight))}px`;
   };
 
+  useLayoutEffect(() => {
+    Object.values(refs.current).forEach(autoResize);
+  }, [values]);
+
   const handleKeyDown = (pillar: string, event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (disabled) return;
     if (event.altKey && event.key.toLowerCase() === "t") {
@@ -72,7 +76,7 @@ export function NotesGroup({
   };
 
   return (
-    <div className="flex flex-col gap-3 border-t border-border px-4 py-3">
+    <div className="flex flex-col gap-4 px-4 pt-6 pb-4">
       {pillars.map((pillar) => {
         const label = noteLabels[pillar] ?? `${pillar} notes`;
         const text = values[pillar] ?? "";
@@ -90,7 +94,11 @@ export function NotesGroup({
                 autoResize(event.currentTarget);
               }}
               onKeyDown={(event) => handleKeyDown(pillar, event)}
-              placeholder="Add m:ss timestamps for anything the checklist doesn't cover."
+              placeholder={
+                disabled
+                  ? "No notes"
+                  : "Add m:ss timestamps for anything the checklist doesn't cover."
+              }
               rows={3}
               className="min-h-[72px] max-h-[200px] w-full resize-none overflow-y-auto rounded-control border border-border bg-bg p-2.5 text-[14px] leading-relaxed text-text placeholder:text-text-faint disabled:opacity-60"
             />

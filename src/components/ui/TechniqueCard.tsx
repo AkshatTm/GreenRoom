@@ -19,7 +19,7 @@ function renderWithTechniqueChips(text: string, byId: Map<string, TechniqueDef>)
     return (
       <span
         key={idx}
-        title={`${def.stands_for} — ${def.done_right}`}
+        title={`${def.stands_for}: ${def.done_right}`}
         className="mx-0.5 inline-flex h-5 items-center rounded-[4px] border border-border-strong bg-surface-3 px-1.5 text-[12px] font-medium text-cue"
       >
         {def.id}

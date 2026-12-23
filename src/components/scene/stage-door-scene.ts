@@ -69,7 +69,6 @@ export function createStageDoor(host: HTMLElement, initialOpen: number, aside: b
   const glow = new Mesh(new PlaneGeometry(12, 14), new MeshBasicMaterial({ color: "#c9f5df", fog: false }));
   glow.position.set(0, 2, -2.2);
 
-  // The leaf hangs from its left edge, so rotating the group swings it on the hinge.
   const leaf = new Mesh(
     new ExtrudeGeometry(arch(new Shape(), 0), { depth: 0.07, bevelEnabled: false, curveSegments: 40 }),
     new MeshStandardMaterial({ color: "#202422", roughness: 0.55, metalness: 0.25 }),

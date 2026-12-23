@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, type ProgressData, type SessionSummaryRow } from "@/api";
 import { useAppContext } from "@/components/AppContext";
+import { DeleteSessionButton } from "@/components/session/DeleteSessionButton";
 import { StageDoor } from "@/components/scene/StageDoor";
 import { Button, EmptyState } from "@/components/ui";
 import { allChecklistItems } from "@/lib/config";
@@ -13,6 +14,7 @@ export function HomeScreen() {
   const [sessions, setSessions] = useState<SessionSummaryRow[]>([]);
   const [progress, setProgress] = useState<ProgressData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reloads, setReloads] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -38,7 +40,7 @@ export function HomeScreen() {
     return () => {
       active = false;
     };
-  }, [navigate]);
+  }, [navigate, reloads]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -184,51 +186,56 @@ export function HomeScreen() {
         ) : (
           <div className="overflow-hidden rounded-panel border border-border bg-surface-1">
             {recentThree.map((session, idx) => (
-              <button
+              <div
                 key={session.id}
-                type="button"
-                onClick={() =>
-                  navigate(
-                    session.overallSelfScore !== null
-                      ? `/summary/${session.id}`
-                      : `/review/${session.id}`,
-                  )
-                }
-                className={`flex w-full cursor-pointer items-center justify-between gap-4 border-0 bg-transparent px-4 py-3 text-left transition-colors duration-[var(--dur-fast)] hover:bg-surface-2 ${
+                className={`flex items-center pr-2 transition-colors duration-[var(--dur-fast)] hover:bg-surface-2 ${
                   idx > 0 ? "border-t border-border" : ""
                 }`}
               >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="tabular-nums w-8 shrink-0 text-[13px] text-text-muted">
-                    #{session.sessionNumber}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="truncate text-[14px] font-medium text-text">
-                      {session.topic}
-                    </div>
-                    <div className="tabular-nums flex items-center gap-2 text-[12px] text-text-muted">
-                      <span>{session.localDate}</span>
-                      <span>{session.topicCategory}</span>
-                      {session.topicId && (
-                        <span className="text-text-faint">{session.topicId}</span>
-                      )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate(
+                      session.overallSelfScore !== null
+                        ? `/summary/${session.id}`
+                        : `/review/${session.id}`,
+                    )
+                  }
+                  className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-4 border-0 bg-transparent py-3 pr-2 pl-4 text-left"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="tabular-nums w-8 shrink-0 text-[13px] text-text-muted">
+                      #{session.sessionNumber}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-[14px] font-medium text-text">
+                        {session.topic}
+                      </div>
+                      <div className="tabular-nums flex items-center gap-2 text-[12px] text-text-muted">
+                        <span>{session.localDate}</span>
+                        <span>{session.topicCategory}</span>
+                        {session.topicId && (
+                          <span className="text-text-faint">{session.topicId}</span>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-                <div className="tabular-nums hidden shrink-0 items-center gap-5 text-[13px] text-text-muted sm:flex">
-                  <span>{formatDurationMs(session.recordingDurationMs)}</span>
-                  <span className="w-12 text-right">
-                    {session.schemeVersion === 0
-                      ? "Legacy"
-                      : session.timekeeperTotal !== null
-                        ? `${session.timekeeperTotal}/5`
-                        : "n/a"}
-                  </span>
-                  <span className="w-24 text-right text-text">
-                    {formatStatusLabel(session.status)}
-                  </span>
-                </div>
-              </button>
+                  <div className="tabular-nums hidden shrink-0 items-center gap-5 text-[13px] text-text-muted sm:flex">
+                    <span>{formatDurationMs(session.recordingDurationMs)}</span>
+                    <span className="w-12 text-right">
+                      {session.schemeVersion === 0
+                        ? "Legacy"
+                        : session.timekeeperTotal !== null
+                          ? `${session.timekeeperTotal}/5`
+                          : "n/a"}
+                    </span>
+                    <span className="w-24 text-right text-text">
+                      {formatStatusLabel(session.status)}
+                    </span>
+                  </div>
+                </button>
+                <DeleteSessionButton iconOnly session={session} onDeleted={() => setReloads((n) => n + 1)} />
+              </div>
             ))}
           </div>
         )}

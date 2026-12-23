@@ -61,7 +61,6 @@ export function cn(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(" ");
 }
 
-/** Backend errors arrive as plain `{ code, message }` objects, not Error instances. */
 export function errorMessage(error: unknown, fallback: string): string {
   return error && typeof error === "object" && "message" in error ? String(error.message) : fallback;
 }
