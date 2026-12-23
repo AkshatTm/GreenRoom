@@ -185,9 +185,17 @@ export function LandingScreen() {
 
       <footer className="mx-auto flex max-w-[1200px] flex-wrap justify-between gap-3 border-t border-border px-5 py-8 text-[13px] text-text-muted md:px-10">
         <span>Green Room is free and open source under the MIT licence.</span>
-        <a href={REPO} className="text-text-muted hover:text-text">
-          View the code
-        </a>
+        <nav aria-label="Footer" className="flex gap-4">
+          <a href="/privacy.html" className="text-text-muted hover:text-text">
+            Privacy
+          </a>
+          <a href="/terms.html" className="text-text-muted hover:text-text">
+            Terms
+          </a>
+          <a href={REPO} className="text-text-muted hover:text-text">
+            View the code
+          </a>
+        </nav>
       </footer>
     </div>
   );
