@@ -209,8 +209,8 @@ pub fn run() {
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Destroyed = event {
                 let state = window.state::<AppState>();
+                state.asr.kill_for_exit();
                 state.capture.shutdown_all();
-                state.asr.shutdown();
             }
         })
         .invoke_handler(tauri::generate_handler![

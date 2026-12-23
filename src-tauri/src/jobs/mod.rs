@@ -8,6 +8,8 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::Notify;
 
 use crate::asr::AsrManager;
+use crate::capture::devices::resolve_sidecar_path;
+use crate::capture::postprocess::ensure_audio_wav;
 use crate::commands::AppState;
 use crate::config_files::AppConfigs;
 use crate::db::{
@@ -87,13 +89,20 @@ impl JobQueue {
                     let state = app.state::<AppState>();
                     state.with_db(pop_next_queued_job).ok().flatten()
                 };
+                if app.state::<AppState>().asr.is_exiting() {
+                    break;
+                }
                 match next {
                     Some((job_id, session_id)) => {
                         let app_clone = app.clone();
-                        let _ = tauri::async_runtime::spawn_blocking(move || {
-                            process_single_job(&app_clone, job_id, &session_id);
+                        let job_session = session_id.clone();
+                        let outcome = tauri::async_runtime::spawn_blocking(move || {
+                            process_single_job(&app_clone, job_id, &job_session);
                         })
                         .await;
+                        if outcome.is_err() {
+                            fail_job(&app, job_id, &session_id, "Processing stopped unexpectedly");
+                        }
                     }
                     None => {
                         notify.notified().await;
@@ -114,6 +123,33 @@ pub fn reset_interrupted_jobs(conn: &Connection) -> AppResult<()> {
     Ok(())
 }
 
+fn record_job_failure(conn: &Connection, job_id: i64, session_id: &str, message: &str) {
+    let _ = update_job_state(conn, job_id, "error", Some(message));
+    let _ = mark_session_error(conn, session_id);
+}
+
+fn fail_job(app: &AppHandle, job_id: i64, session_id: &str, message: &str) {
+    let state = app.state::<AppState>();
+    AsrManager::append_log(
+        &state.dirs,
+        &format!("job {job_id} session {session_id} error: {message}"),
+    );
+    let _ = state.with_db(|conn| {
+        record_job_failure(conn, job_id, session_id, message);
+        Ok(())
+    });
+    let _ = app.emit(
+        "job://update",
+        JobUpdateEvent {
+            session_id: session_id.to_string(),
+            state: "error".to_string(),
+            progress: None,
+            eta_seconds: None,
+            error_message: Some(message.to_string()),
+        },
+    );
+}
+
 pub fn pop_next_queued_job(conn: &Connection) -> AppResult<Option<(i64, String)>> {
     conn.query_row(
         "SELECT id, session_id FROM jobs WHERE state = 'queued' ORDER BY id ASC LIMIT 1",
@@ -121,6 +157,15 @@ pub fn pop_next_queued_job(conn: &Connection) -> AppResult<Option<(i64, String)>
         |row| Ok((row.get(0)?, row.get(1)?)),
     )
     .optional()
+    .map_err(AppError::from)
+}
+
+pub fn is_session_processing(conn: &Connection, session_id: &str) -> AppResult<bool> {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM jobs WHERE session_id = ?1 AND state IN ('transcribing', 'computing'))",
+        params![session_id],
+        |row| row.get(0),
+    )
     .map_err(AppError::from)
 }
 
@@ -277,8 +322,12 @@ pub fn load_session_results(
 fn process_single_job(app: &AppHandle, job_id: i64, session_id: &str) {
     let state = app.state::<AppState>();
     let (session_row, settings, avg_rtf, configs) = {
-        let Ok(configs) = state.load_configs() else {
-            return;
+        let configs = match state.load_configs() {
+            Ok(configs) => configs,
+            Err(err) => {
+                fail_job(app, job_id, session_id, &err.to_string());
+                return;
+            }
         };
         let Ok(bundle) = state.with_db(|conn| {
             let row = match get_session_row(conn, session_id) {
@@ -314,6 +363,11 @@ fn process_single_job(app: &AppHandle, job_id: i64, session_id: &str) {
 
     let session_dir = state.session_dir(session_id);
     let wav_path = session_dir.join("audio.wav");
+    if let Ok(ffmpeg) = resolve_sidecar_path("ffmpeg") {
+        if let Err(err) = ensure_audio_wav(&ffmpeg, &session_dir) {
+            AsrManager::append_log(&state.dirs, &format!("job {job_id}: {err}"));
+        }
+    }
 
     let transcription = state.asr.transcribe_wav(
         &state.dirs,
@@ -339,26 +393,9 @@ fn process_single_job(app: &AppHandle, job_id: i64, session_id: &str) {
     let output = match transcription {
         Ok(out) => out,
         Err(err) => {
-            let msg = err.to_string();
-            AsrManager::append_log(
-                &state.dirs,
-                &format!("job {job_id} session {session_id} error: {msg}"),
-            );
-            let _ = state.with_db(|conn| {
-                let _ = update_job_state(conn, job_id, "error", Some(&msg));
-                let _ = mark_session_error(conn, session_id);
-                Ok(())
-            });
-            let _ = app.emit(
-                "job://update",
-                JobUpdateEvent {
-                    session_id: session_id.to_string(),
-                    state: "error".to_string(),
-                    progress: None,
-                    eta_seconds: None,
-                    error_message: Some(msg),
-                },
-            );
+            if !state.asr.is_exiting() {
+                fail_job(app, job_id, session_id, &err.to_string());
+            }
             return;
         }
     };
@@ -449,4 +486,25 @@ fn process_single_job(app: &AppHandle, job_id: i64, session_id: &str) {
             error_message: None,
         },
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::open_memory_database;
+
+    #[test]
+    fn a_failed_job_leaves_the_queue() {
+        let conn = open_memory_database().unwrap();
+        conn.execute_batch("PRAGMA foreign_keys = OFF").unwrap();
+        conn.execute(
+            "INSERT INTO jobs (session_id, state, created_at, updated_at)
+             VALUES ('s', 'queued', '', '')",
+            [],
+        )
+        .unwrap();
+        let (job_id, session_id) = pop_next_queued_job(&conn).unwrap().unwrap();
+        record_job_failure(&conn, job_id, &session_id, "boom");
+        assert!(pop_next_queued_job(&conn).unwrap().is_none());
+    }
 }

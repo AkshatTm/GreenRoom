@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Mutex;
+use std::time::Duration;
 
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
@@ -20,7 +21,7 @@ use crate::db::{
     SessionSummaryRow,
 };
 use crate::error::{AppError, AppResult};
-use crate::jobs::{load_session_results, JobQueue, SessionResults};
+use crate::jobs::{is_session_processing, load_session_results, JobQueue, SessionResults};
 use crate::migration::MigrationStatus;
 use crate::pack::{write_evaluator_pack, PackExportResult};
 use crate::progress::load_progress_data;
@@ -332,7 +333,7 @@ pub fn draw_topic(
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn app_info(state: State<'_, AppState>) -> AppResult<AppInfo> {
     let configs = state.load_configs()?;
     let settings = state.with_db(load_settings)?;
@@ -360,13 +361,13 @@ pub fn save_settings(state: State<'_, AppState>, patch: SettingsPatch) -> AppRes
     state.with_db(|conn| apply_settings_patch(conn, patch))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_devices(state: State<'_, AppState>) -> AppResult<DevicesResponse> {
     let settings = state.with_db(load_settings)?;
     state.capture.list_devices(&settings)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn reprobe_encoder(state: State<'_, AppState>) -> AppResult<String> {
     let encoder = state.capture.probe_encoder()?;
     state.with_db(|conn| {
@@ -382,7 +383,7 @@ pub fn reprobe_encoder(state: State<'_, AppState>) -> AppResult<String> {
     Ok(encoder)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn start_preview(
     state: State<'_, AppState>,
     on_frame: Channel<tauri::ipc::InvokeResponseBody>,
@@ -391,12 +392,12 @@ pub fn start_preview(
     state.capture.start_preview(&settings, on_frame)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn stop_preview(state: State<'_, AppState>) -> AppResult<()> {
     state.capture.stop_preview()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn start_mic_meter(
     state: State<'_, AppState>,
     on_level: Channel<MicLevelSample>,
@@ -405,12 +406,12 @@ pub fn start_mic_meter(
     state.capture.start_mic_meter(&settings, on_level)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn stop_mic_meter(state: State<'_, AppState>) -> AppResult<()> {
     state.capture.stop_mic_meter()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn start_recording(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -730,25 +731,42 @@ pub fn get_progress(state: State<'_, AppState>) -> AppResult<ProgressData> {
     state.with_db(|conn| load_progress_data(conn, &configs, None))
 }
 
-#[tauri::command]
-pub fn delete_session(state: State<'_, AppState>, id: String) -> AppResult<()> {
-    let session_dir = state.session_dir(&id);
-    if session_dir.exists() {
-        trash::delete(&session_dir).map_err(|e| AppError::io(e.to_string()))?;
+fn retry_while_in_use<E>(mut attempt: impl FnMut() -> Result<(), E>) -> Result<(), E> {
+    for _ in 0..10 {
+        if attempt().is_ok() {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(200));
     }
-    state.with_db(|conn| delete_session_row(conn, &id))
+    attempt()
 }
 
-#[tauri::command]
+fn remove_session(state: &AppState, id: &str) -> AppResult<()> {
+    if state.with_db(|conn| is_session_processing(conn, id))? {
+        state.asr.cancel_transcription();
+    }
+    let session_dir = state.session_dir(id);
+    if session_dir.exists() {
+        retry_while_in_use(|| trash::delete(&session_dir)).map_err(|e| {
+            AppError::io(format!(
+                "Windows could not move the recording to the Recycle Bin. Close any app that has it open and try again. ({e})"
+            ))
+        })?;
+    }
+    state.with_db(|conn| delete_session_row(conn, id))
+}
+
+#[tauri::command(async)]
+pub fn delete_session(state: State<'_, AppState>, id: String) -> AppResult<()> {
+    remove_session(&state, &id)
+}
+
+#[tauri::command(async)]
 pub fn delete_legacy_sessions(state: State<'_, AppState>) -> AppResult<usize> {
     let legacy_ids = state.with_db(list_legacy_session_ids)?;
     let mut deleted = 0usize;
     for id in legacy_ids {
-        let session_dir = state.session_dir(&id);
-        if session_dir.exists() {
-            trash::delete(&session_dir).map_err(|e| AppError::io(e.to_string()))?;
-        }
-        state.with_db(|conn| delete_session_row(conn, &id))?;
+        remove_session(&state, &id)?;
         deleted += 1;
     }
     Ok(deleted)
@@ -864,4 +882,38 @@ pub fn open_windows_privacy_settings(kind: String) -> AppResult<()> {
         .spawn()
         .map_err(AppError::io)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn deleting_waits_for_a_file_that_is_briefly_in_use() {
+        let mut attempts = 0;
+        let outcome = super::retry_while_in_use(|| {
+            attempts += 1;
+            if attempts < 3 { Err("in use") } else { Ok(()) }
+        });
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(attempts, 3);
+    }
+
+    #[test]
+    fn commands_that_wait_on_processes_run_off_the_main_thread() {
+        let source = include_str!("mod.rs").replace("\r\n", "\n");
+        for name in [
+            "app_info",
+            "list_devices",
+            "reprobe_encoder",
+            "start_preview",
+            "stop_preview",
+            "start_mic_meter",
+            "stop_mic_meter",
+            "start_recording",
+            "delete_session",
+            "delete_legacy_sessions",
+        ] {
+            let declared = format!("#[tauri::command(async)]\npub fn {name}(");
+            assert!(source.contains(&declared), "{name} runs on the main thread");
+        }
+    }
 }

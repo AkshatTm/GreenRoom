@@ -86,6 +86,14 @@ pub fn extract_audio_wav(ffmpeg: &Path, recording_mp4: &Path, audio_wav: &Path) 
     Ok(())
 }
 
+pub fn ensure_audio_wav(ffmpeg: &Path, session_dir: &Path) -> AppResult<()> {
+    let audio_wav = session_dir.join("audio.wav");
+    if audio_wav.is_file() {
+        return Ok(());
+    }
+    extract_audio_wav(ffmpeg, &session_dir.join("recording.mp4"), &audio_wav)
+}
+
 pub fn build_waveform_peaks(wav_path: &Path, target_buckets: usize) -> AppResult<Vec<[f32; 2]>> {
     let bytes = fs::read(wav_path)?;
     let samples = read_pcm16_samples(&bytes)?;
