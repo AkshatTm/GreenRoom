@@ -29,7 +29,7 @@ One table, `public.sessions`, keyed by user and session id. Row-level security l
 
 ## Owner setup in the Supabase dashboard
 
-1. **Authentication → URL configuration**: set the Site URL to the website's address and add `<address>/app/account` as a redirect URL.
+1. **Authentication → URL configuration**: set the Site URL to the website's address and add `<address>/app/account` as a redirect URL. The live site is `https://greenroom-practice.vercel.app`.
 2. **Authentication → Providers → Email**: turn **Confirm email** off, or connect your own SMTP service. The built-in email only delivers to members of the Supabase organization.
 3. **Google (optional)**: create an OAuth client in Google Cloud with the redirect URI shown on Supabase's Google provider page, then paste the client ID and secret there. The button appears by itself.
 4. Password reset is not built.

@@ -4,7 +4,7 @@
 
 # Green Room
 
-Practise a short speech on camera, then review yourself honestly. Green Room runs [in your browser](https://WEBSITE_URL) or as a Windows 11 app, and your recordings are never uploaded.
+Practise a short speech on camera, then review yourself honestly. Green Room runs [in your browser](https://greenroom-practice.vercel.app) or as a Windows 11 app, and your recordings are never uploaded.
 
 ![Green Room Home screen](docs/screenshots/home-1280x800.png)
 
