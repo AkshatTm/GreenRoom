@@ -11,9 +11,9 @@ import { SettingsScreen } from "@/screens/SettingsScreen";
 import { SetupScreen } from "@/screens/SetupScreen";
 import { GalleryScreen } from "@/screens/GalleryScreen";
 
-export function App() {
+export function App({ basename }: { basename?: string }) {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={basename}>
       <AppProvider>
         <LayoutShell>
           <Routes>

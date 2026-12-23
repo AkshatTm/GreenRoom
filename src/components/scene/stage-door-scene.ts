@@ -36,7 +36,7 @@ function arch<T extends Path>(path: T, left: number): T {
   return path;
 }
 
-export function createStageDoor(host: HTMLElement, initialOpen: number) {
+export function createStageDoor(host: HTMLElement, initialOpen: number, aside: boolean) {
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const renderer = new WebGLRenderer({ antialias: true, powerPreference: "low-power" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
@@ -88,7 +88,7 @@ export function createStageDoor(host: HTMLElement, initialOpen: number) {
   stageLight.castShadow = true;
   stageLight.shadow.mapSize.set(2048, 2048);
   stageLight.shadow.bias = -0.0004;
-  stageLight.shadow.radius = 5;
+  stageLight.shadow.radius = 2;
 
   const seeds = new Float32Array(DUST * 3);
   for (let i = 0; i < DUST; i += 1) {
@@ -160,8 +160,7 @@ export function createStageDoor(host: HTMLElement, initialOpen: number) {
     if (!width || !height) return;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    // Wide heroes keep their copy on the left, so the door sits right of centre.
-    const shift = camera.aspect > 1.9 ? width * 0.24 : 0;
+    const shift = aside && camera.aspect > 1.2 ? width * 0.24 : 0;
     camera.setViewOffset(width, height, -shift, 0, width, height);
     draw(performance.now());
   });

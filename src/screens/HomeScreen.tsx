@@ -121,7 +121,7 @@ export function HomeScreen() {
   return (
     <div className="flex flex-col gap-10">
       <section className="relative -mx-4 -mt-4 min-h-[440px] overflow-hidden md:-mx-8 md:-mt-8">
-        <StageDoor open={0.62} className="absolute inset-x-0 top-0 h-[300px] md:h-full [mask-image:linear-gradient(to_bottom,black_70%,transparent)]" />
+        <StageDoor aside open={0.62} className="absolute inset-x-0 top-0 h-[300px] md:h-full [mask-image:linear-gradient(to_bottom,black_70%,transparent)]" />
         <div className="relative flex min-h-[440px] max-w-[460px] flex-col justify-end gap-6 px-4 pt-[300px] pb-2 md:pb-8 md:justify-center md:px-8 md:pt-8">
           <h1 className="m-0 text-[40px] leading-[1.05] font-semibold tracking-[-0.035em] text-text md:text-[52px]">
             Practice speaking. Review honestly.
