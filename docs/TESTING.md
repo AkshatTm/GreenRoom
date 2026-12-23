@@ -36,7 +36,7 @@ cargo llvm-cov --manifest-path src-tauri/Cargo.toml --show-missing-lines
 ```
 
 Recorded v3.0.0 numbers:
-Coverage figures were measured on version 3.0.0 and have not been rerun for 4.1.0.
+Coverage figures were measured on version 3.0.0 and have not been rerun for 4.1.1.
 
 - `src-tauri/src/scoring/mod.rs`: **100.00%** lines (`211/211`), **100.00%** functions (`15/15`), `0` uncovered lines.
 - `src-tauri/src/metrics/mod.rs`: **98.60%** lines (`352/357`; 5 LLVM derive macro lines), **100.00%** functions (`30/30`), `0` uncovered source lines.
@@ -58,8 +58,8 @@ Review the entire diff line by line before committing.
 
 These checks require a real webcam, microphone, human voice, or a second Windows 11 user account and are tracked under **Needs Akshat** in [docs/PROGRESS.md](PROGRESS.md):
 
-1. **Clean Windows 11 user account**: install `GreenRoom_4.1.0_x64-setup.exe`, verify UI opens with no dev server running, complete Setup (Python env + CrisperWhisper download + self-test), run one full session (Device check → Topic → Research → Speak → 3-pass Review → Focus check → Summary), click **Save evaluator pack…**, confirm the `.mp3` plays and the report JSON parses.
+1. **Clean Windows 11 user account**: install `GreenRoom_4.1.1_x64-setup.exe`, verify UI opens with no dev server running, complete Setup (Python env + CrisperWhisper download + self-test), run one full session (Device check → Topic → Research → Speak → 3-pass Review → Focus check → Summary), click **Save evaluator pack…**, confirm the `.mp3` plays and the report JSON parses.
 2. **5:00 clap A/V sync & hotkey marks**: record a full 5:00 take, clap visibly while pressing `I` (at ~0:40) and `C` (at ~4:20); play back in Review and Summary and confirm audio/video remain in sync and marks land within ±200 ms of each clap.
 3. **Mid-take camera disconnect**: start recording, unplug or disable the webcam mid-take, confirm the disconnect banner appears and the partial recording proceeds cleanly to Review.
 4. **Full 5:00 verbatim transcription**: speak naturally with deliberate `um`/`uh` fillers and a repeated word over 5 minutes; confirm fillers and repeats appear verbatim in the transcript and metrics match manual counts.
-5. **Upgrade over v2 install**: on a machine with v2.0.0 installed and existing sessions, run `GreenRoom_4.1.0_x64-setup.exe`, confirm the optional old-app removal prompt appears, launch Green Room, confirm migration copies sessions into `%APPDATA%\com.akshattomar.greenroom`, renames the old v2 data folder with `.migrated-<date>`, and displays old sessions as `Legacy`.
+5. **Upgrade over v2 install**: on a machine with v2.0.0 installed and existing sessions, run `GreenRoom_4.1.1_x64-setup.exe`, confirm the optional old-app removal prompt appears, launch Green Room, confirm migration copies sessions into `%APPDATA%\com.akshattomar.greenroom`, renames the old v2 data folder with `.migrated-<date>`, and displays old sessions as `Legacy`.

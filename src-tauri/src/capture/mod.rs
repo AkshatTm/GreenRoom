@@ -4,6 +4,7 @@ pub mod mic_meter;
 pub mod mjpeg;
 pub mod postprocess;
 
+use std::ffi::OsString;
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::windows::process::CommandExt;
@@ -352,57 +353,11 @@ impl CaptureManager {
             let fps_str = fps.to_string();
             cmd.args(["-video_size", &video_size, "-framerate", &fps_str]);
         }
-        cmd.args([
-            "-i",
-            &input_spec,
-            "-progress",
-            "pipe:2",
-            "-map",
-            "0:v",
-            "-map",
-            "0:a",
-        ]);
-
-        if encoder == "h264_nvenc" {
-            cmd.args(["-c:v", "h264_nvenc", "-preset", "p4", "-b:v", "4M", "-g", "30"]);
-        } else {
-            cmd.args(["-c:v", "libx264", "-preset", "veryfast", "-b:v", "4M", "-g", "30"]);
-        }
-
-        cmd.args([
-            "-pix_fmt",
-            "yuv420p",
-            "-c:a",
-            "aac",
-            "-ar",
-            "48000",
-            "-ac",
-            "1",
-            "-b:a",
-            "128k",
-            "-movflags",
-            "+frag_keyframe+empty_moov+default_base_moof",
-            "-frag_duration",
-            "1000000",
-        ])
-        .arg(&recording_mp4)
-        .args([
-            "-map",
-            "0:v",
-            "-an",
-            "-vf",
-            "scale=640:-2,fps=15",
-            "-f",
-            "image2pipe",
-            "-vcodec",
-            "mjpeg",
-            "-q:v",
-            "6",
-            "pipe:1",
-        ])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+        cmd.args(["-i", &input_spec, "-progress", "pipe:2"])
+            .args(recording_output_args(&encoder, &recording_mp4))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
 
         let mut guard = self.lock_inner()?;
         let mut child = cmd
@@ -574,6 +529,48 @@ impl CaptureManager {
             wait_or_kill(&active.child, EXIT_STOP_TIMEOUT);
         }
     }
+}
+
+fn recording_output_args(encoder: &str, recording_mp4: &Path) -> Vec<OsString> {
+    let video: &[&str] = if encoder == "h264_nvenc" {
+        &["-c:v", "h264_nvenc", "-preset", "p4", "-b:v", "4M", "-g", "30"]
+    } else {
+        &["-c:v", "libx264", "-preset", "veryfast", "-b:v", "4M", "-g", "30"]
+    };
+    let mut args: Vec<&str> = vec![
+        "-filter_complex",
+        "[0:v]split=2[take][small];[small]scale=640:-2,fps=15[preview]",
+        "-map",
+        "[take]",
+        "-map",
+        "0:a",
+    ];
+    args.extend_from_slice(video);
+    args.extend_from_slice(&[
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-ar",
+        "48000",
+        "-ac",
+        "1",
+        "-b:a",
+        "128k",
+        "-movflags",
+        "+frag_keyframe+empty_moov+default_base_moof",
+        "-frag_duration",
+        "1000000",
+    ]);
+    let mut args: Vec<OsString> = args.into_iter().map(OsString::from).collect();
+    args.push(recording_mp4.into());
+    args.extend(
+        [
+            "-map", "[preview]", "-an", "-f", "image2pipe", "-vcodec", "mjpeg", "-q:v", "6", "pipe:1",
+        ]
+        .map(OsString::from),
+    );
+    args
 }
 
 fn request_quit(stopping: &AtomicBool, stdin: &Mutex<Option<ChildStdin>>) {
@@ -761,6 +758,10 @@ impl RecordingMonitor {
             return;
         }
         if started {
+            append_app_log(
+                &self.logs_dir,
+                &format!("recording ended unexpectedly: {}", error_lines.join(" | ")),
+            );
             let duration_ms = self
                 .clock
                 .lock()
@@ -923,6 +924,27 @@ mod tests {
         assert!(should_trigger_cap(20_500, 20_000, false));
         assert!(!should_trigger_cap(20_500, 20_000, true));
         assert!(!should_trigger_cap(5_000, 0, false));
+    }
+
+    #[test]
+    fn recording_splits_one_video_stream_into_file_and_preview() {
+        let args = recording_output_args("libx264", Path::new("take.mp4"));
+        let text: Vec<String> = args.iter().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert_eq!(text.iter().filter(|a| a.as_str() == "0:v").count(), 0);
+        assert!(text.iter().any(|a| a.starts_with("[0:v]split=2")));
+
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("take.mp4");
+        let output = Command::new(resolve_sidecar_path("ffmpeg").unwrap())
+            .args(["-hide_banner", "-loglevel", "error"])
+            .args(["-f", "lavfi", "-i"])
+            .arg("testsrc=size=320x240:rate=30:duration=2[out0];sine=duration=2[out1]")
+            .args(recording_output_args("libx264", &file))
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        assert!(fs::metadata(&file).unwrap().len() > 0);
+        assert!(output.stdout.starts_with(&[0xff, 0xd8]));
     }
 
     #[test]
