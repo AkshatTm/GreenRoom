@@ -792,8 +792,16 @@ Timekeeper: {tk_total}/5 (duration {tk_duration}/3, intro {tk_intro}/1, conclusi
         topics_done = ctx.topic_bank_done,
         topics_total = ctx.topic_bank_total,
         topic_skips = ctx.session.topic_skips,
-        research_length = format_mm_ss(f64::from(ctx.session.research_seconds)),
-        target_length = format_mm_ss(f64::from(ctx.session.target_seconds)),
+        research_length = if ctx.session.research_seconds == 0 {
+            "No timer".to_string()
+        } else {
+            format_mm_ss(f64::from(ctx.session.research_seconds))
+        },
+        target_length = if ctx.session.target_seconds == 0 {
+            "No limit".to_string()
+        } else {
+            format_mm_ss(f64::from(ctx.session.target_seconds))
+        },
         speaking_duration = speaking_duration,
         overtime = overtime,
         undertime = undertime,

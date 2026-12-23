@@ -138,7 +138,7 @@ pub fn compute_metrics(input: &MetricsInput<'_>) -> SessionMetrics {
             conclusion_duration_s: None,
             body_duration_s: 0.0,
             overtime_s: 0.0,
-            undertime_s: target_s,
+            undertime_s: if input.target_seconds == 0 { 0.0 } else { target_s },
             computed: None,
         };
     }
@@ -290,8 +290,14 @@ pub fn compute_metrics(input: &MetricsInput<'_>) -> SessionMetrics {
         - intro_duration_s.unwrap_or(0.0)
         - conclusion_duration_s.unwrap_or(0.0))
     .max(0.0);
-    let overtime_s = (speaking_duration_s - target_s).max(0.0);
-    let undertime_s = (target_s - speaking_duration_s).max(0.0);
+    let (overtime_s, undertime_s) = if input.target_seconds == 0 {
+        (0.0, 0.0)
+    } else {
+        (
+            (speaking_duration_s - target_s).max(0.0),
+            (target_s - speaking_duration_s).max(0.0),
+        )
+    };
 
     SessionMetrics {
         speaking_duration_s,
@@ -464,5 +470,50 @@ mod tests {
         assert_eq!(metrics.candidate_fillers_per_min, 0.0);
         assert!(metrics.wpm_by_minute.is_empty());
         assert_eq!(metrics.candidate_total, 1);
+    }
+
+    #[test]
+    fn unlimited_target_seconds_zeroes_overtime_and_undertime() {
+        let thresholds: ThresholdsConfig =
+            serde_json::from_str(include_str!("../../../config/thresholds.json")).unwrap();
+        let words = vec![
+            WordTiming {
+                word: "hello".to_string(),
+                start: 1.0,
+                end: 1.5,
+            },
+            WordTiming {
+                word: "world".to_string(),
+                start: 1.6,
+                end: 2.0,
+            },
+        ];
+        let metrics = compute_metrics(&MetricsInput {
+            words: &words,
+            recording_duration_s: 5.0,
+            intro_mark_ms: None,
+            conclusion_mark_ms: None,
+            marks_invalid: false,
+            target_seconds: 0,
+            thresholds: &thresholds,
+            fillers_sound: &[],
+            fillers_candidate: &[],
+        });
+        assert_eq!(metrics.overtime_s, 0.0);
+        assert_eq!(metrics.undertime_s, 0.0);
+
+        let empty_metrics = compute_metrics(&MetricsInput {
+            words: &[],
+            recording_duration_s: 5.0,
+            intro_mark_ms: None,
+            conclusion_mark_ms: None,
+            marks_invalid: false,
+            target_seconds: 0,
+            thresholds: &thresholds,
+            fillers_sound: &[],
+            fillers_candidate: &[],
+        });
+        assert_eq!(empty_metrics.overtime_s, 0.0);
+        assert_eq!(empty_metrics.undertime_s, 0.0);
     }
 }

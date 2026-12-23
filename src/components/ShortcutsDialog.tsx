@@ -10,7 +10,7 @@ const groups = [
     title: "General",
     items: [
       { keys: ["?"], label: "Show or hide keyboard shortcuts" },
-      { keys: ["Enter"], label: "Start practice from Home or start research from Topic" },
+      { keys: ["Enter"], label: "Start practice from Home, continue from Topic, or start research" },
     ],
   },
   {
@@ -19,8 +19,9 @@ const groups = [
       { keys: ["G"], label: "Toggle framing guide during device check" },
       { keys: ["R"], label: "Skip to another topic from the bank" },
       { keys: ["W"], label: "Write your own topic" },
+      { keys: ["Esc"], label: "Go back to topic selection from timers" },
       { keys: ["K"], label: "Show or hide the technique guide card" },
-      { keys: ["S"], label: "Start speaking now during research" },
+      { keys: ["S"], label: "Start speaking now from timers or research" },
       { keys: ["Esc"], label: "Cancel count-in back to research" },
     ],
   },

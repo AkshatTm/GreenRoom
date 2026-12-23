@@ -928,8 +928,8 @@ export const mockApi: GreenRoomApi = {
             ? Math.max(0, durationS - activeMarks.conclusionMs / 1000)
             : null,
         body_duration_s: durationS,
-        overtime_s: Math.max(0, durationS - input.targetSeconds),
-        undertime_s: Math.max(0, input.targetSeconds - durationS),
+        overtime_s: input.targetSeconds <= 0 ? 0 : Math.max(0, durationS - input.targetSeconds),
+        undertime_s: input.targetSeconds <= 0 ? 0 : Math.max(0, input.targetSeconds - durationS),
         computed,
       },
       computed,

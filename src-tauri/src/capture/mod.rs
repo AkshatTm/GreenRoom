@@ -20,8 +20,8 @@ use tauri::{AppHandle, Emitter};
 use uuid::Uuid;
 
 use crate::capture::devices::{
-    discover_dshow_devices, find_cpal_input_device, probe_encoder, resolve_sidecar_path,
-    CREATE_NO_WINDOW,
+    choose_camera_mode, discover_dshow_devices, find_cpal_input_device, probe_dshow_video_options,
+    probe_encoder, resolve_sidecar_path, CREATE_NO_WINDOW,
 };
 use crate::capture::marks::{parse_out_time_us, MarkTracker, ProgressClock};
 use crate::capture::mic_meter::{start_mic_meter_stream, MicMeterHandle};
@@ -30,6 +30,7 @@ use crate::capture::postprocess::{
     build_waveform_peaks, extract_audio_wav, probe_media_duration_ms,
 };
 use crate::commands::{DevicesResponse, MicLevelSample, SavingStageEvent};
+use crate::config_files::append_app_log;
 use crate::error::{AppError, AppResult};
 use crate::settings::AppSettings;
 
@@ -48,6 +49,7 @@ pub struct RecordingStartedEvent {
 pub struct RecordingStoppedEvent {
     pub reason: String,
     pub duration_ms: i64,
+    pub error: Option<String>,
 }
 
 struct PreviewProcess {
@@ -117,7 +119,7 @@ struct CaptureInner {
 }
 
 pub struct CaptureManager {
-    inner: Mutex<CaptureInner>,
+    inner: Arc<Mutex<CaptureInner>>,
 }
 
 impl Default for CaptureManager {
@@ -129,11 +131,11 @@ impl Default for CaptureManager {
 impl CaptureManager {
     pub fn new() -> Self {
         Self {
-            inner: Mutex::new(CaptureInner {
+            inner: Arc::new(Mutex::new(CaptureInner {
                 preview: None,
                 recording: None,
                 mic_meter: None,
-            }),
+            })),
         }
     }
 
@@ -287,6 +289,7 @@ impl CaptureManager {
         &self,
         app: AppHandle,
         sessions_root: &Path,
+        logs_dir: &Path,
         settings: &AppSettings,
         max_recording_seconds: u32,
         channel: Channel<InvokeResponseBody>,
@@ -303,14 +306,18 @@ impl CaptureManager {
             .lock()
             .map_err(|e| AppError::capture(e.to_string()))?;
 
+        if guard.recording.is_some() {
+            return Err(AppError::capture("Recording is already running"));
+        }
+        let had_preview = guard.preview.is_some();
         if let Some(prev) = guard.preview.take() {
             prev.stop();
         }
         if let Some(meter) = guard.mic_meter.take() {
             meter.stop();
         }
-        if guard.recording.is_some() {
-            return Err(AppError::capture("Recording is already running"));
+        if had_preview {
+            thread::sleep(Duration::from_millis(200));
         }
 
         let session_id = Uuid::new_v4().to_string();
@@ -322,12 +329,14 @@ impl CaptureManager {
             .encoder
             .clone()
             .unwrap_or_else(|| probe_encoder(&ffmpeg));
-        let video_size = if settings.resolution == "1080p" {
-            "1920x1080"
+        let (target_w, target_h) = if settings.resolution == "1080p" {
+            (1920_u32, 1080_u32)
         } else {
-            "1280x720"
+            (1280_u32, 720_u32)
         };
-        let fps = settings.fps.max(15).to_string();
+        let target_fps = settings.fps.max(15);
+        let modes = probe_dshow_video_options(&ffmpeg, &camera);
+        let negotiated_mode = choose_camera_mode(&modes, target_w, target_h, target_fps);
         let input_spec = format!("video={camera}:audio={mic}");
 
         let mut cmd = Command::new(&ffmpeg);
@@ -341,10 +350,13 @@ impl CaptureManager {
             "256M",
             "-audio_buffer_size",
             "50",
-            "-video_size",
-            video_size,
-            "-framerate",
-            &fps,
+        ]);
+        if let Some((w, h, fps)) = negotiated_mode {
+            let video_size = format!("{w}x{h}");
+            let fps_str = fps.to_string();
+            cmd.args(["-video_size", &video_size, "-framerate", &fps_str]);
+        }
+        cmd.args([
             "-i",
             &input_spec,
             "-progress",
@@ -420,11 +432,16 @@ impl CaptureManager {
         let clock_bg = Arc::clone(&clock);
         let stopping_bg = Arc::clone(&stopping_by_user);
         let stdin_bg = Arc::clone(&stdin);
+        let inner_bg = Arc::clone(&self.inner);
+        let session_id_bg = session_id.clone();
+        let logs_dir_bg = logs_dir.to_path_buf();
         let max_ms = i64::from(max_recording_seconds) * 1000;
 
         let stderr_thread = thread::spawn(move || {
             let reader = BufReader::new(stderr);
             let mut cap_triggered = false;
+            let mut started = false;
+            let mut error_lines: Vec<String> = Vec::new();
             for line in reader.lines().map_while(Result::ok) {
                 if let Some(us) = parse_out_time_us(&line) {
                     let now = Instant::now();
@@ -435,6 +452,7 @@ impl CaptureManager {
                         (false, 0)
                     };
                     if emit_t0 {
+                        started = true;
                         let _ = app.emit(
                             "recording://started",
                             RecordingStartedEvent { t0_ms: current_ms },
@@ -454,23 +472,89 @@ impl CaptureManager {
                             RecordingStoppedEvent {
                                 reason: "cap".to_string(),
                                 duration_ms: current_ms,
+                                error: None,
                             },
                         );
+                    }
+                } else {
+                    let trimmed = line.trim();
+                    if !trimmed.is_empty() && !is_ffmpeg_progress_line(trimmed) {
+                        if error_lines.len() >= 12 {
+                            error_lines.remove(0);
+                        }
+                        error_lines.push(trimmed.to_string());
                     }
                 }
             }
             if !stopping_bg.load(Ordering::SeqCst) {
-                let dur = clock_bg
-                    .lock()
-                    .map(|g| g.last_out_time_ms())
-                    .unwrap_or(0);
-                let _ = app.emit(
-                    "recording://stopped",
-                    RecordingStoppedEvent {
-                        reason: "disconnected".to_string(),
-                        duration_ms: dur,
-                    },
-                );
+                if !started {
+                    let summary = error_lines
+                        .last()
+                        .cloned()
+                        .unwrap_or_else(|| {
+                            "Camera or microphone failed to start recording.".to_string()
+                        });
+                    let detail = if error_lines.is_empty() {
+                        summary.clone()
+                    } else {
+                        error_lines.join(" | ")
+                    };
+                    append_app_log(&logs_dir_bg, &format!("recording startup failed: {detail}"));
+
+                    let removed = if let Ok(mut guard) = inner_bg.lock() {
+                        if guard
+                            .recording
+                            .as_ref()
+                            .is_some_and(|rec| rec.session_id == session_id_bg)
+                        {
+                            let mut failed = guard.recording.take();
+                            if let Some(ref mut rec) = failed {
+                                rec.stderr_thread = None;
+                            }
+                            failed
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    };
+                    if let Some(mut failed) = removed {
+                        if let Ok(mut child) = failed.child.lock() {
+                            let _ = child.wait();
+                        }
+                        if let Some(handle) = failed.stdout_thread.take() {
+                            let _ = handle.join();
+                        }
+                        let is_empty = fs::metadata(&failed.recording_mp4)
+                            .map(|m| m.len() == 0)
+                            .unwrap_or(true);
+                        if is_empty {
+                            let _ = fs::remove_dir_all(&failed.session_dir);
+                        }
+                    }
+
+                    let _ = app.emit(
+                        "recording://stopped",
+                        RecordingStoppedEvent {
+                            reason: "failed".to_string(),
+                            duration_ms: 0,
+                            error: Some(summary),
+                        },
+                    );
+                } else {
+                    let dur = clock_bg
+                        .lock()
+                        .map(|g| g.last_out_time_ms())
+                        .unwrap_or(0);
+                    let _ = app.emit(
+                        "recording://stopped",
+                        RecordingStoppedEvent {
+                            reason: "disconnected".to_string(),
+                            duration_ms: dur,
+                            error: None,
+                        },
+                    );
+                }
             }
         });
 
@@ -641,6 +725,22 @@ impl CaptureManager {
             }
         }
     }
+}
+
+fn is_ffmpeg_progress_line(line: &str) -> bool {
+    const PREFIXES: [&str; 10] = [
+        "frame=",
+        "fps=",
+        "stream_",
+        "bitrate=",
+        "total_size=",
+        "out_time",
+        "dup_frames=",
+        "drop_frames=",
+        "speed=",
+        "progress=",
+    ];
+    PREFIXES.iter().any(|prefix| line.starts_with(prefix))
 }
 
 fn resolve_selected_device(

@@ -9,6 +9,14 @@ use crate::error::{AppError, AppResult};
 
 pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct VideoMode {
+    pub width: u32,
+    pub height: u32,
+    pub min_fps: f64,
+    pub max_fps: f64,
+}
+
 pub fn sidecar_candidates(exe_dir: &Path, base_name: &str) -> Vec<PathBuf> {
     let target_name = format!("{base_name}-x86_64-pc-windows-msvc.exe");
     let plain_name = format!("{base_name}.exe");
@@ -110,6 +118,161 @@ pub fn discover_dshow_devices(ffmpeg: &Path) -> AppResult<(Vec<DeviceInfo>, Vec<
     Ok(parse_dshow_devices(&stderr))
 }
 
+fn parse_dimensions(token: &str) -> Option<(u32, u32)> {
+    let (w_str, h_str) = token.split_once('x')?;
+    let w = w_str.parse::<u32>().ok()?;
+    let h = h_str.parse::<u32>().ok()?;
+    if w > 0 && h > 0 {
+        Some((w, h))
+    } else {
+        None
+    }
+}
+
+pub fn parse_dshow_video_options(stderr: &str) -> Vec<VideoMode> {
+    let mut modes = Vec::new();
+    for raw_line in stderr.lines() {
+        let line = raw_line.trim();
+        if !line.contains("min s=") || !line.contains("max s=") {
+            continue;
+        }
+        let tokens: Vec<&str> = line.split_whitespace().collect();
+        let mut min_size: Option<(u32, u32)> = None;
+        let mut max_size: Option<(u32, u32)> = None;
+        let mut min_fps: Option<f64> = None;
+        let mut max_fps: Option<f64> = None;
+
+        for idx in 0..tokens.len() {
+            if tokens[idx] == "min" && idx + 1 < tokens.len() {
+                if let Some(dim) = tokens[idx + 1].strip_prefix("s=") {
+                    min_size = parse_dimensions(dim);
+                }
+                if idx + 2 < tokens.len() {
+                    if let Some(fps_str) = tokens[idx + 2].strip_prefix("fps=") {
+                        min_fps = fps_str.parse::<f64>().ok();
+                    }
+                }
+            } else if tokens[idx] == "max" && idx + 1 < tokens.len() {
+                if let Some(dim) = tokens[idx + 1].strip_prefix("s=") {
+                    max_size = parse_dimensions(dim);
+                }
+                if idx + 2 < tokens.len() {
+                    if let Some(fps_str) = tokens[idx + 2].strip_prefix("fps=") {
+                        max_fps = fps_str.parse::<f64>().ok();
+                    }
+                }
+            }
+        }
+
+        if let (Some((_min_w, _min_h)), Some((w, h)), Some(lo), Some(hi)) =
+            (min_size, max_size, min_fps, max_fps)
+        {
+            if lo.is_finite() && hi.is_finite() && hi > 0.0 {
+                modes.push(VideoMode {
+                    width: w,
+                    height: h,
+                    min_fps: lo.min(hi),
+                    max_fps: hi.max(lo),
+                });
+            }
+        }
+    }
+    modes
+}
+
+fn best_fps_for_mode(mode: &VideoMode, requested_fps: u32) -> u32 {
+    let req = f64::from(requested_fps.max(1));
+    if req >= mode.min_fps - 0.01 && req <= mode.max_fps + 0.01 {
+        requested_fps.max(1)
+    } else if req > mode.max_fps {
+        (mode.max_fps.floor() as u32).max(1)
+    } else {
+        (mode.min_fps.ceil() as u32).max(1)
+    }
+}
+
+pub fn choose_camera_mode(
+    modes: &[VideoMode],
+    requested_w: u32,
+    requested_h: u32,
+    requested_fps: u32,
+) -> Option<(u32, u32, u32)> {
+    if modes.is_empty() {
+        return None;
+    }
+
+    let pick_best = |candidates: Vec<&VideoMode>| -> Option<(u32, u32, u32)> {
+        candidates
+            .into_iter()
+            .map(|m| {
+                let fps = best_fps_for_mode(m, requested_fps);
+                let fps_diff = fps.abs_diff(requested_fps);
+                (m, fps, fps_diff)
+            })
+            .min_by_key(|(_, _, fps_diff)| *fps_diff)
+            .map(|(m, fps, _)| (m.width, m.height, fps))
+    };
+
+    let exact: Vec<&VideoMode> = modes
+        .iter()
+        .filter(|m| m.width == requested_w && m.height == requested_h)
+        .collect();
+    if !exact.is_empty() {
+        return pick_best(exact);
+    }
+
+    let fitting: Vec<&VideoMode> = modes
+        .iter()
+        .filter(|m| m.width <= requested_w && m.height <= requested_h)
+        .collect();
+    if !fitting.is_empty() {
+        let max_area = fitting
+            .iter()
+            .map(|m| u64::from(m.width) * u64::from(m.height))
+            .max()
+            .unwrap_or(0);
+        let best_fitting: Vec<&VideoMode> = fitting
+            .into_iter()
+            .filter(|m| u64::from(m.width) * u64::from(m.height) == max_area)
+            .collect();
+        return pick_best(best_fitting);
+    }
+
+    let min_area = modes
+        .iter()
+        .map(|m| u64::from(m.width) * u64::from(m.height))
+        .min()
+        .unwrap_or(0);
+    let smallest: Vec<&VideoMode> = modes
+        .iter()
+        .filter(|m| u64::from(m.width) * u64::from(m.height) == min_area)
+        .collect();
+    pick_best(smallest)
+}
+
+pub fn probe_dshow_video_options(ffmpeg: &Path, camera_name: &str) -> Vec<VideoMode> {
+    let input_spec = format!("video={camera_name}");
+    let output = Command::new(ffmpeg)
+        .creation_flags(CREATE_NO_WINDOW)
+        .args([
+            "-hide_banner",
+            "-list_options",
+            "true",
+            "-f",
+            "dshow",
+            "-i",
+            &input_spec,
+        ])
+        .output();
+    match output {
+        Ok(out) => {
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            parse_dshow_video_options(&stderr)
+        }
+        Err(_) => Vec::new(),
+    }
+}
+
 pub fn probe_encoder(ffmpeg: &Path) -> String {
     let output = Command::new(ffmpeg)
         .creation_flags(CREATE_NO_WINDOW)
@@ -198,5 +361,38 @@ Error opening input file dummy.
             .iter()
             .any(|p| p == &exe_dir.join("ffmpeg-x86_64-pc-windows-msvc.exe")));
         assert!(!list.iter().any(|p| p.to_string_lossy().contains("src-tauri")));
+    }
+
+    #[test]
+    fn parses_dshow_video_options_and_negotiates_fallback() {
+        let sample = r#"
+[in#0 @ 000001bbf72b1a80] DirectShow video device options (from video devices)
+[in#0 @ 000001bbf72b1a80]  Pin "Capture" (alternative pin name "Capture")
+[in#0 @ 000001bbf72b1a80]   pixel_format=yuyv422  min s=1280x720 fps=10 max s=1280x720 fps=30
+[in#0 @ 000001bbf72b1a80]   pixel_format=yuyv422  min s=960x540 fps=20 max s=960x540 fps=30
+[in#0 @ 000001bbf72b1a80]   vcodec=mjpeg  min s=640x480 fps=15.0001 max s=640x480 fps=29.97
+"#;
+        let modes = parse_dshow_video_options(sample);
+        assert_eq!(modes.len(), 3);
+        assert_eq!(
+            modes[0],
+            VideoMode {
+                width: 1280,
+                height: 720,
+                min_fps: 10.0,
+                max_fps: 30.0
+            }
+        );
+        assert_eq!(modes[2].width, 640);
+        assert_eq!(modes[2].height, 480);
+
+        // Requesting 1080p on a 720p-max camera falls back to 1280x720 @ 30fps.
+        assert_eq!(choose_camera_mode(&modes, 1920, 1080, 30), Some((1280, 720, 30)));
+        // Exact match works.
+        assert_eq!(choose_camera_mode(&modes, 960, 540, 24), Some((960, 540, 24)));
+        // FPS clamps when requested fps exceeds mode max.
+        assert_eq!(choose_camera_mode(&modes, 640, 480, 60), Some((640, 480, 29)));
+        // Empty modes returns None so DirectShow uses camera defaults.
+        assert_eq!(choose_camera_mode(&[], 1920, 1080, 30), None);
     }
 }

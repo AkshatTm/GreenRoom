@@ -270,9 +270,11 @@ export function SummaryScreen() {
           value={formatDurationSeconds(m?.speaking_duration_s)}
           detail={
             m
-              ? m.overtime_s > 0
-                ? `+${formatDurationSeconds(m.overtime_s)} overtime`
-                : `${formatDurationSeconds(m.undertime_s)} under target`
+              ? session?.targetSeconds === 0
+                ? "No time limit"
+                : m.overtime_s > 0
+                  ? `+${formatDurationSeconds(m.overtime_s)} overtime`
+                  : `${formatDurationSeconds(m.undertime_s)} under target`
               : undefined
           }
           loading={metricsLoading}

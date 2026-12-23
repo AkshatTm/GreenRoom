@@ -414,15 +414,18 @@ pub fn stop_mic_meter(state: State<'_, AppState>) -> AppResult<()> {
 pub fn start_recording(
     app: AppHandle,
     state: State<'_, AppState>,
+    max_recording_seconds: Option<u32>,
     on_frame: Channel<tauri::ipc::InvokeResponseBody>,
 ) -> AppResult<()> {
     let configs = state.load_configs()?;
     let settings = state.with_db(load_settings)?;
+    let effective_max = max_recording_seconds.unwrap_or(configs.thresholds.max_recording_seconds);
     state.capture.start_recording(
         app,
         &state.dirs.sessions,
+        &state.dirs.logs,
         &settings,
-        configs.thresholds.max_recording_seconds,
+        effective_max,
         on_frame,
     )
 }

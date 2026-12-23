@@ -63,12 +63,15 @@ export const tauriApi: GreenRoomApi = {
 
   stopMicMeter: () => invoke<void>("stop_mic_meter"),
 
-  startRecording: (onFrame) => {
+  startRecording: (onFrame, maxRecordingSeconds) => {
     const channel = new Channel<ArrayBuffer | Uint8Array | number[]>();
     channel.onmessage = (payload) => {
       onFrame(toUint8Array(payload));
     };
-    return invoke<void>("start_recording", { onFrame: channel });
+    return invoke<void>("start_recording", {
+      onFrame: channel,
+      ...(maxRecordingSeconds !== undefined ? { maxRecordingSeconds } : {}),
+    });
   },
 
   markHotkey: (kind) => invoke<number>("mark_hotkey", { kind }),

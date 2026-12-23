@@ -372,8 +372,9 @@ export type RecordingStartedEvent = {
 };
 
 export type RecordingStoppedEvent = {
-  reason: "user" | "cap" | "disconnected";
+  reason: "user" | "cap" | "disconnected" | "failed";
   durationMs: number;
+  error?: string | null;
 };
 
 export type GreenRoomApi = {
@@ -390,7 +391,10 @@ export type GreenRoomApi = {
   stopPreview(): Promise<void>;
   startMicMeter(onLevel: (sample: MicLevelSample) => void): Promise<void>;
   stopMicMeter(): Promise<void>;
-  startRecording(onFrame: (jpegBytes: Uint8Array) => void): Promise<void>;
+  startRecording(
+    onFrame: (jpegBytes: Uint8Array) => void,
+    maxRecordingSeconds?: number,
+  ): Promise<void>;
   markHotkey(kind: "intro" | "conclusion"): Promise<number>;
   stopRecording(
     input: RecordingStopInput,
