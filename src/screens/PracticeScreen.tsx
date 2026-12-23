@@ -9,6 +9,7 @@ import {
   type TopicState,
 } from "@/api";
 import { useAppContext } from "@/components/AppContext";
+import { StageDoor } from "@/components/scene/StageDoor";
 import { CameraCanvas } from "@/components/session/CameraCanvas";
 import {
   Button,
@@ -1312,16 +1313,19 @@ export function PracticeScreen() {
   }
 
   if (phase === "countin") {
+    const total = thresholds.count_in_seconds;
     return (
-      <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-bg text-center">
+      <div className="relative flex h-full w-full flex-col items-center justify-end overflow-hidden bg-bg pb-12 text-center">
+        <StageDoor open={Math.min(1, (total - countInLeft + 1) / total)} className="absolute inset-0" />
         <div
           key={countInLeft}
-          className="tabular-nums text-[128px] font-light leading-none tracking-[-0.02em] text-text transition-opacity duration-[var(--dur-base)]"
+          role="timer"
+          className="count-in-digit tabular-nums relative text-[128px] leading-none font-semibold tracking-[-0.04em] text-text"
         >
           {countInLeft}
         </div>
-        <div className="text-[16px] text-text-muted">Recording starts…</div>
-        <div className="mt-4 flex items-center gap-2 text-[12px] text-text-faint">
+        <div className="relative mt-3 text-[16px] text-text">Recording starts…</div>
+        <div className="relative mt-4 flex items-center gap-2 text-[13px] text-text">
           <Kbd>Esc</Kbd>
           <span>Cancel back to research</span>
         </div>

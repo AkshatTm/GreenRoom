@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, type ProgressData, type SessionSummaryRow } from "@/api";
 import { useAppContext } from "@/components/AppContext";
-import { Button, EmptyState, MetricTile, Panel } from "@/components/ui";
+import { StageDoor } from "@/components/scene/StageDoor";
+import { Button, EmptyState } from "@/components/ui";
 import { allChecklistItems } from "@/lib/config";
 import { formatDurationMs, formatOneDecimal, formatStatusLabel } from "@/lib/format";
 
@@ -73,7 +74,7 @@ export function HomeScreen() {
     .filter((s) => s.umUhPerMin !== null)
     .slice(1, 2)[0];
 
-  let fillerDelta: { direction: "up" | "down"; text: string; lowerIsBetter: boolean } | null =
+  let fillerDelta: { direction: "up" | "down"; text: string } | null =
     null;
   if (
     latestWithFillers?.umUhPerMin !== null &&
@@ -86,7 +87,6 @@ export function HomeScreen() {
       fillerDelta = {
         direction: diff > 0 ? "up" : "down",
         text: Math.abs(diff).toFixed(1),
-        lowerIsBetter: true,
       };
     }
   }
@@ -95,76 +95,73 @@ export function HomeScreen() {
   const streakCount = progress?.streakDays ?? 0;
   const focusItemIds = progress?.latestFocusItemIds ?? [];
 
+  const stats: Array<{ label: string; value: string; unit?: string; note?: string }> = [
+    { label: "Streak", value: String(streakCount), unit: streakCount === 1 ? "day" : "days" },
+    {
+      label: "Topics done",
+      value: String(progress?.topicsDone ?? 0),
+      unit: `of ${progress?.topicsTotal ?? 150}`,
+      note: `Cycle ${progress?.topicCycle ?? 1}`,
+    },
+    {
+      label: "Last Timekeeper",
+      value: latestTimekeeper ? String(latestTimekeeper.timekeeperTotal) : "n/a",
+      unit: latestTimekeeper ? "of 5" : undefined,
+    },
+    {
+      label: "Um and uh",
+      value: formatOneDecimal(latestWithFillers?.umUhPerMin),
+      unit: latestWithFillers ? "per min" : undefined,
+      note: fillerDelta
+        ? `${fillerDelta.text} ${fillerDelta.direction === "down" ? "fewer" : "more"} than last time`
+        : undefined,
+    },
+  ];
+
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="m-0 text-[28px] font-semibold leading-tight text-text">
-          Practice speaking. Review honestly.
-        </h1>
-        <Button variant="primary" kbd="Enter" onClick={() => navigate("/practice")}>
-          Start practice
-        </Button>
-      </div>
-
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <MetricTile
-          label="Streak"
-          value={String(streakCount)}
-          unit={streakCount === 1 ? "day" : "days"}
-          loading={loading}
-        />
-        <MetricTile
-          label="Topics done"
-          value={progress ? `${progress.topicsDone}/${progress.topicsTotal}` : "0/150"}
-          detail={progress ? `Cycle ${progress.topicCycle}` : "Cycle 1"}
-          loading={loading}
-        />
-        <MetricTile
-          label="Last Timekeeper"
-          value={
-            latestTimekeeper?.timekeeperTotal !== null &&
-            latestTimekeeper?.timekeeperTotal !== undefined
-              ? String(latestTimekeeper.timekeeperTotal)
-              : "n/a"
-          }
-          unit={latestTimekeeper ? "/5" : undefined}
-          loading={loading}
-        />
-        <MetricTile
-          label="Last um/uh per min"
-          value={formatOneDecimal(latestWithFillers?.umUhPerMin)}
-          unit={
-            latestWithFillers?.umUhPerMin !== null && latestWithFillers ? "/min" : undefined
-          }
-          delta={fillerDelta}
-          loading={loading}
-        />
-      </div>
-
-      <Panel>
-        <div className="text-[12px] font-medium text-text-muted">Yesterday&apos;s focus</div>
-        <p className="mt-2 mb-0 text-[16px] text-text">
-          {progress?.latestFocus
-            ? progress.latestFocus
-            : "No focus yet. Add one after your next review."}
-        </p>
-        {focusItemIds.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {focusItemIds.map((itemId) => {
-              const item = itemsById.get(itemId);
-              return (
-                <span
-                  key={itemId}
-                  className="inline-flex h-7 items-center gap-1.5 rounded-pill border border-cue/60 bg-cue/16 px-2.5 text-[12px] font-medium text-text"
-                >
-                  <span className="tabular-nums text-cue">{itemId}</span>
-                  <span>{item?.label ?? itemId}</span>
-                </span>
-              );
-            })}
+    <div className="flex flex-col gap-10">
+      <section className="relative -mx-4 -mt-4 min-h-[440px] overflow-hidden md:-mx-8 md:-mt-8">
+        <StageDoor open={0.62} className="absolute inset-x-0 top-0 h-[300px] md:h-full [mask-image:linear-gradient(to_bottom,black_70%,transparent)]" />
+        <div className="relative flex min-h-[440px] max-w-[460px] flex-col justify-end gap-6 px-4 pt-[300px] pb-2 md:pb-8 md:justify-center md:px-8 md:pt-8">
+          <h1 className="m-0 text-[40px] leading-[1.05] font-semibold tracking-[-0.035em] text-text md:text-[52px]">
+            Practice speaking. Review honestly.
+          </h1>
+          <div>
+            <div className="text-[13px] text-text-muted">Focus for this take</div>
+            <p className="mt-1 mb-0 text-[16px] leading-[1.5] text-text">
+              {progress?.latestFocus ?? "No focus yet. Add one after your next review."}
+            </p>
+            {focusItemIds.length > 0 && (
+              <div className="mt-2 text-[13px] text-text-muted">
+                {focusItemIds.map((id) => itemsById.get(id)?.label ?? id).join(", ")}
+              </div>
+            )}
           </div>
-        )}
-      </Panel>
+          <div>
+            <Button variant="primary" kbd="Enter" onClick={() => navigate("/practice")}>
+              Start practice
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      <dl
+        aria-busy={loading}
+        className={`m-0 grid grid-cols-2 gap-x-6 gap-y-6 transition-opacity duration-[var(--dur-base)] lg:grid-cols-4 ${loading ? "opacity-0" : ""}`}
+      >
+        {stats.map((stat) => (
+          <div key={stat.label} className="flex flex-col">
+            <dt className="text-[13px] text-text-muted">{stat.label}</dt>
+            <dd className="tabular-nums m-0 mt-1 text-[24px] font-semibold tracking-[-0.02em] text-text">
+              {stat.value}
+              {stat.unit && (
+                <span className="ml-1.5 text-[14px] font-normal tracking-normal text-text-muted">{stat.unit}</span>
+              )}
+            </dd>
+            {stat.note && <dd className="m-0 mt-0.5 text-[13px] text-text-muted">{stat.note}</dd>}
+          </div>
+        ))}
+      </dl>
 
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
@@ -218,7 +215,7 @@ export function HomeScreen() {
                     </div>
                   </div>
                 </div>
-                <div className="tabular-nums flex shrink-0 items-center gap-5 text-[13px] text-text-muted">
+                <div className="tabular-nums hidden shrink-0 items-center gap-5 text-[13px] text-text-muted sm:flex">
                   <span>{formatDurationMs(session.recordingDurationMs)}</span>
                   <span className="w-12 text-right">
                     {session.schemeVersion === 0
