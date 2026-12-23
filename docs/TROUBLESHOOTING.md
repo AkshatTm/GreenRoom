@@ -36,7 +36,7 @@ Common Windows 11 issues (camera, mic, GPU/CUDA, setup downloads, Defender, A/V 
 **Fix**:
 1. Verify the installer's SHA-256 matches `SHA256SUMS.txt` from the GitHub Release:
    ```powershell
-   Get-FileHash .\GreenRoom_3.0.0_x64-setup.exe -Algorithm SHA256
+   Get-FileHash .\GreenRoom_4.0.0_x64-setup.exe -Algorithm SHA256
    ```
 2. Click **More info → Run anyway**. Green Room uses a custom NSIS script without `nsis_tauri_utils.dll` to avoid common Tauri installer false positives.
 
@@ -52,7 +52,7 @@ Common Windows 11 issues (camera, mic, GPU/CUDA, setup downloads, Defender, A/V 
 
 **Symptom**: Window opens empty or displays a connection refused error.  
 **Fix**:
-- Make sure you installed **Green Room 3.0.0** (not the broken v2.0.0 dev-mode installer).
+- Make sure you installed **Green Room 4.0.0** (not the broken v2.0.0 dev-mode installer).
 - Confirm Microsoft Edge WebView2 Runtime is installed (included in Windows 11; reinstall from Microsoft if damaged).
 
 ## Collecting logs for a bug report

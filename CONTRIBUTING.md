@@ -19,7 +19,7 @@ Read [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) before opening a pull request. K
 - **No comments in source files** (Rust, TypeScript, CSS, Python, PowerShell, NSIS, YAML). Keep names clear and functions small; put documentation in Markdown under `docs/`.
 - **Rubric and thresholds live in `config/`** — never hardcode rubric text, anchors, techniques, or band numbers in code.
 - **Design tokens only** — use `src/design/tokens.css` variables via Tailwind `@theme` classes; no raw hex colours or default Tailwind palettes in UI components. Add every new UI primitive to `/gallery`.
-- **No browser capture APIs** (`getUserMedia`, `MediaRecorder`, `enumerateDevices`) anywhere in `src/`.
+- **Browser capture APIs** (`getUserMedia`, `MediaRecorder`, `enumerateDevices`) only in `src/api/web*`, never in screens or components.
 - **Never edit released SQLite migrations** (`MIGRATION_1_SQL` or `MIGRATION_2_SQL`). Add a new migration for schema changes.
 - **Pin every new dependency** to an exact version.
 
@@ -31,6 +31,7 @@ Run all checks locally and ensure every command passes cleanly:
 npm run test
 npm run typecheck
 npm run lint
+npm run build:web
 cargo test --manifest-path src-tauri/Cargo.toml
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 Push-Location asr; uv run --group dev pytest tests; Pop-Location

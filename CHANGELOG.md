@@ -6,6 +6,22 @@ All notable changes to Green Room are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.0] - 2026-12-23
+
+### Fixed
+- **A session could restart just as you were about to speak.** Entering the count-in swapped the page layout, which reset the practice screen to Device check. This affected 2.0.0 and 3.0.0.
+- Going back to research after its timer reached 0:00 started the count-in again, over and over.
+
+### Added
+- **Browser edition**: the full practice and review flow on the web, with real recording and on-device storage. There is no transcript or speech measurement in the browser. See `docs/WEB.md`.
+- Session timers: separate research and speaking times, from 1 to 60 minutes or no limit.
+- Camera modes are negotiated with the device, and a failed recording start can be retried.
+- A 3D stage door on Home that opens during the count-in. It stays still when reduced motion is on.
+
+### Changed
+- New design: neutral black, near-white actions and colour used only as a signal. The typeface is now Hanken Grotesk. The rules are in `DESIGN.md`.
+- Every screen works down to phone width.
+
 ## [3.0.0] - 2026-12-07
 
 ### Added

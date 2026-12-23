@@ -51,7 +51,7 @@ sequenceDiagram
     FF-->>Rust: first out_time_us > 0 (t0)
     Rust-->>UI: recording://started
     UI->>Rust: mark_hotkey("intro" | "conclusion")
-    alt User stops or Rust 10:00 cap triggers
+    alt User stops or Rust recording cap triggers
         Rust->>FF: write "q\n" to stdin (10 s graceful wait)
         Rust-->>UI: recording://stopped (reason: user | cap | disconnected)
     end
@@ -81,11 +81,11 @@ stateDiagram-v2
 ## Module map
 
 ### Frontend (`src/`)
-- `src/api/`: typed `GreenRoomApi` interface (`types.ts`), Tauri IPC adapter (`tauri.ts`), and full browser mock adapter (`mock.ts` for `VITE_API=mock`).
-- `src/components/ui/`: all 21 Section 15.5 design-system primitives built strictly on CSS design tokens (`Button`, `Kbd`, `SegmentedRating`, `ChecklistRow`, `PillarHeader`, `RedFlagList`, `NotesGroup`, `TechniqueCard`, `ItemMultiSelect`, `CoverageRow`, `Panel`, `Stage`, `TimerDisplay`, `TimeBar`, `LevelMeter`, `StepperRail`, `StatusChip`, `MetricTile`, `TranscriptLine`, `Toast`, `Dialog`, `EmptyState`).
-- `src/components/`: `AppContext.tsx` (rubric, toast, streak, shortcuts dialog, blocking migration overlay), `LayoutShell.tsx` (216 px sidebar, focus mode), `ShortcutsDialog.tsx`, `review/WaveformCanvas.tsx`.
+- `src/api/`: typed `GreenRoomApi` interface (`types.ts`), Tauri IPC adapter (`tauri.ts`), browser adapter (`web.ts`, `VITE_API=web`), and sample-data adapter (`mock.ts`, `VITE_API=mock`).
+- `src/components/ui/`: design-system primitives built strictly on CSS design tokens (`Button`, `Kbd`, `SegmentedRating`, `ChecklistRow`, `PillarHeader`, `RedFlagList`, `NotesGroup`, `TechniqueCard`, `ItemMultiSelect`, `CoverageRow`, `Panel`, `Stage`, `TimerDisplay`, `TimeBar`, `LevelMeter`, `StepperRail`, `StatusChip`, `MetricTile`, `TranscriptLine`, `Toast`, `Dialog`, `EmptyState`).
+- `src/components/`: `AppContext.tsx` (rubric, toast, streak, shortcuts dialog, blocking migration overlay), `LayoutShell.tsx` (sidebar, or bottom tabs on phones; focus mode), `scene/StageDoor.tsx` (Three.js door, loaded on demand), `ShortcutsDialog.tsx`, `review/WaveformCanvas.tsx`.
 - `src/lib/`: pure TypeScript helpers (`config.ts`, `scoring.ts`, `review-flow.ts`, `review-helpers.ts`, `timer.ts`, `marks.ts`, `topics.ts`, `transcript-decorate.ts`, `format.ts`).
-- `src/screens/`: all 9 routes (`HomeScreen`, `PracticeScreen`, `ReviewScreen`, `SummaryScreen`, `HistoryScreen`, `ProgressScreen`, `SettingsScreen`, `SetupScreen`, `GalleryScreen`).
+- `src/screens/`: all 9 routes plus the website's `LandingScreen` (`HomeScreen`, `PracticeScreen`, `ReviewScreen`, `SummaryScreen`, `HistoryScreen`, `ProgressScreen`, `SettingsScreen`, `SetupScreen`, `GalleryScreen`).
 - `src/design/tokens.css`: exact CSS custom properties and Tailwind 4 `@theme` bindings.
 
 ### Rust core (`src-tauri/src/`)

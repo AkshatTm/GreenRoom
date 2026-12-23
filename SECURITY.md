@@ -4,13 +4,17 @@ Local-only privacy model, stored data locations, network boundaries, and vulnera
 
 ## Local-only design
 
-Green Room is a single-user, local-only Windows 11 desktop application.
+Green Room is single-user and local-only, both as a Windows 11 app and in the browser.
 
 - **No telemetry or analytics**: Green Room sends zero usage metrics, crash reports, or transcripts anywhere.
 - **No cloud accounts**: all sessions, videos, audio tracks, transcripts, SQLite records, and reports stay on disk under `%APPDATA%\com.akshattomar.greenroom\`.
 - **Network use (setup only)**: the only network requests occur when you explicitly run the **Setup** screen to download Python 3.11 + PyTorch/CrisperWhisper packages (via `uv`) and the Hugging Face CrisperWhisper model weights into `%APPDATA%\com.akshattomar.greenroom\models\`. Once models are downloaded, the ASR worker launches with `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1`.
 - **Content Security Policy**: the WebView2 UI runs under a strict Tauri CSP (`default-src 'self'`) that blocks remote origins and scopes the Tauri `asset:` protocol strictly to `$APPDATA/sessions/**`.
 - **Minimal process surface**: Green Room does not include `tauri-plugin-shell`. The Rust core spawns only the bundled `ffmpeg.exe`, `uv.exe`, and the managed Python worker inside `%APPDATA%\com.akshattomar.greenroom\asr-env\`.
+
+## Browser edition
+
+The website is static files with no server, account, analytics or upload. Recordings, notes, reviews and settings are kept in IndexedDB in your browser. A Content Security Policy limits scripts and network requests to the site itself. The host, Vercel, sees ordinary page requests, as any web host does. Clearing site data deletes everything.
 
 ## What data is stored on disk
 
@@ -28,7 +32,8 @@ Deleting a session in Green Room moves its folder to the Windows Recycle Bin and
 
 | Version | Supported |
 |---|---|
-| 3.0.x | Yes |
+| 4.0.x | Yes |
+| 3.0.0 | No (a session could restart at the count-in; upgrade) |
 | 2.0.0 | No (superseded; broken dev-mode installer) |
 | 1.x | No |
 

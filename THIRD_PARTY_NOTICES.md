@@ -25,7 +25,7 @@ FFmpeg is invoked as a separate child process (`ffmpeg.exe`) rather than statica
 
 | Component | Version | Licence | Source |
 |---|---|---|---|
-| Inter Variable (`@fontsource-variable/inter`) | 5.3.1 | SIL Open Font License 1.1 (OFL-1.1) | https://rsms.me/inter/ |
+| Hanken Grotesk Variable (`@fontsource-variable/hanken-grotesk`) | 5.3.1 | SIL Open Font License 1.1 (OFL-1.1) | https://github.com/marcologous/hanken-grotesk |
 
 ## Direct frontend dependencies
 
@@ -38,6 +38,8 @@ FFmpeg is invoked as a separate child process (`ffmpeg.exe`) rather than statica
 | `react-dom` | 19.3.1 | MIT |
 | `react-router` | 8.5.3 | MIT |
 | `recharts` | 3.11.3 | MIT |
+| `three` | 0.188.0 | MIT |
+| `lucide-react` | 1.96.0 | ISC |
 | `tailwindcss` / `@tailwindcss/vite` | 4.3.5 | MIT |
 | `@resvg/resvg-js` (dev, brand PNG script) | 2.6.2 | MPL-2.0 |
 
