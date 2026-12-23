@@ -58,9 +58,9 @@ describe("v3 review and practice UI helpers", () => {
   });
 
   it("formats skip button label and disables at 0 left", () => {
-    expect(skipButtonState(2)).toEqual({ label: "Skip topic · 2 left", disabled: false });
-    expect(skipButtonState(1)).toEqual({ label: "Skip topic · 1 left", disabled: false });
-    expect(skipButtonState(0)).toEqual({ label: "Skip topic · 0 left", disabled: true });
+    expect(skipButtonState(2)).toEqual({ label: "Skip topic, 2 left", disabled: false });
+    expect(skipButtonState(1)).toEqual({ label: "Skip topic, 1 left", disabled: false });
+    expect(skipButtonState(0)).toEqual({ label: "Skip topic, 0 left", disabled: true });
   });
 
   it("produces live plan-line status", () => {

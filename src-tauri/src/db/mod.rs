@@ -193,7 +193,7 @@ pub struct SessionSummaryRow {
     pub next_focus: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewRecord {
     pub pass: String,
@@ -260,7 +260,7 @@ pub struct SessionRow {
 
 const SESSION_COUNTER_KEY: &str = "last_session_number";
 
-fn next_session_number(conn: &Connection) -> AppResult<i64> {
+pub(crate) fn next_session_number(conn: &Connection) -> AppResult<i64> {
     let max_existing: i64 = conn.query_row(
         "SELECT COALESCE(MAX(session_number), 0) FROM sessions",
         [],

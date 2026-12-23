@@ -687,7 +687,7 @@ function latestNextFocus(): string | null {
 
 export const mockApi: GreenRoomApi = {
   appInfo: async (): Promise<AppInfo> => ({
-    version: "3.0.0",
+    version: "4.0.0",
     dataDir: "C:\\Users\\Demo\\AppData\\Roaming\\com.akshattomar.greenroom",
     configDir: "C:\\Users\\Demo\\AppData\\Roaming\\com.akshattomar.greenroom\\config",
     encoder: settings.encoder ?? "h264_nvenc",
@@ -928,8 +928,8 @@ export const mockApi: GreenRoomApi = {
             ? Math.max(0, durationS - activeMarks.conclusionMs / 1000)
             : null,
         body_duration_s: durationS,
-        overtime_s: Math.max(0, durationS - input.targetSeconds),
-        undertime_s: Math.max(0, input.targetSeconds - durationS),
+        overtime_s: input.targetSeconds <= 0 ? 0 : Math.max(0, durationS - input.targetSeconds),
+        undertime_s: input.targetSeconds <= 0 ? 0 : Math.max(0, input.targetSeconds - durationS),
         computed,
       },
       computed,
@@ -1173,6 +1173,9 @@ export const mockApi: GreenRoomApi = {
       points,
     };
   },
+
+  syncExport: async () => [],
+  syncImport: async () => {},
 
   deleteSession: async (id: string) => {
     const existing = sessions.get(id);

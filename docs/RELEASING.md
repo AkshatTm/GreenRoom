@@ -4,13 +4,14 @@ Step-by-step release process: version bumps, installer build, checksums, offline
 
 ## 1. Version bump checklist
 
-Confirm the exact semantic version (for example `3.0.0`) matches across every file:
+Confirm the exact semantic version (for example `4.0.0`) matches across every file:
 - `package.json` (`"version"`)
 - `src-tauri/Cargo.toml` (`version`)
 - `src-tauri/tauri.conf.json` (`"version"`)
 - `asr/pyproject.toml` (`version`)
 - `src-tauri/installer.nsi` (`DisplayVersion`)
 - `scripts/build-installer.ps1` (`GreenRoom_<ver>_x64-setup.exe` and `SHA256SUMS.txt`)
+- `README.md` and `docs/TROUBLESHOOTING.md` (installer file name)
 - `CHANGELOG.md` (new version heading with date)
 
 ## 2. Run all verification checks
@@ -51,11 +52,17 @@ Before tagging:
 Wait for the GitHub Actions CI run on `main` to go green, then tag and publish:
 
 ```powershell
-git tag -a v3.0.0 -m "Release v3.0.0"
-git push origin v3.0.0
-gh release create v3.0.0 `
-  dist/release/GreenRoom_3.0.0_x64-setup.exe `
+git tag -a v4.0.0 -m "Release v4.0.0"
+git push origin v4.0.0
+gh release create v4.0.0 `
+  dist/release/GreenRoom_4.0.0_x64-setup.exe `
   dist/release/SHA256SUMS.txt `
-  --title "Green Room v3.0.0" `
+  --title "Green Room v4.0.0" `
   --notes-file release-notes.md
 ```
+
+## 6. Deploy the website
+
+The browser edition is a static build: `npm run build:web` writes `dist/`, and `vercel.json` holds the build command, the single-page rewrite and the security headers. Build and check it before you deploy, and test one real recording on the live URL afterwards. Details are in [WEB.md](WEB.md).
+
+`npm run build:web` and `npm run build:installer` both write to `dist/`, so run them one after the other.

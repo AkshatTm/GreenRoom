@@ -45,7 +45,7 @@ export function SegmentedRating({
       tabIndex={disabled ? -1 : 0}
       onKeyDown={handleKeyDown}
       className={cn(
-        "inline-flex items-center gap-1 rounded-control",
+        "grid w-full grid-cols-3 gap-1 rounded-control md:inline-flex md:w-auto md:items-center",
         disabled && "opacity-60",
       )}
     >
@@ -61,7 +61,7 @@ export function SegmentedRating({
             disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "inline-flex h-7 items-center gap-1.5 rounded-control border px-2.5 text-[12px] font-medium transition-colors duration-[var(--dur-fast)] ease-[var(--ease)]",
+              "inline-flex h-10 items-center justify-center gap-1.5 rounded-control md:h-8 border px-2.5 text-[12px] font-medium transition-colors duration-[var(--dur-fast)] ease-[var(--ease)]",
               selected
                 ? cn("text-text", option.activeClass)
                 : "border-border bg-surface-2 text-text-muted hover:bg-surface-3 hover:text-text",

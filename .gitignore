@@ -13,3 +13,6 @@ asr/__pycache__/
 src-tauri/binaries/*.exe
 .agents/
 skills-lock.json
+.claude/skills/
+.playwright-mcp/
+.vercel/

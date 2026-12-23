@@ -197,6 +197,19 @@ export type SessionDetail = {
   job: JobInfo | null;
 };
 
+export type SyncSession = Omit<
+  SessionDetail,
+  | "sessionNumber"
+  | "recordingFile"
+  | "recordingAbsPath"
+  | "peaks"
+  | "cameraName"
+  | "micName"
+  | "encoder"
+  | "overallSelfScore"
+  | "job"
+>;
+
 export type WordTiming = {
   word: string;
   start: number;
@@ -372,8 +385,9 @@ export type RecordingStartedEvent = {
 };
 
 export type RecordingStoppedEvent = {
-  reason: "user" | "cap" | "disconnected";
+  reason: "user" | "cap" | "disconnected" | "failed";
   durationMs: number;
+  error?: string | null;
 };
 
 export type GreenRoomApi = {
@@ -390,7 +404,10 @@ export type GreenRoomApi = {
   stopPreview(): Promise<void>;
   startMicMeter(onLevel: (sample: MicLevelSample) => void): Promise<void>;
   stopMicMeter(): Promise<void>;
-  startRecording(onFrame: (jpegBytes: Uint8Array) => void): Promise<void>;
+  startRecording(
+    onFrame: (jpegBytes: Uint8Array) => void,
+    maxRecordingSeconds?: number,
+  ): Promise<void>;
   markHotkey(kind: "intro" | "conclusion"): Promise<number>;
   stopRecording(
     input: RecordingStopInput,
@@ -414,6 +431,8 @@ export type GreenRoomApi = {
   saveEvaluatorPack(id: string): Promise<PackExportResult | null>;
   copyReport(id: string): Promise<void>;
   getProgress(): Promise<ProgressData>;
+  syncExport(): Promise<SyncSession[]>;
+  syncImport(session: SyncSession): Promise<void>;
   deleteSession(id: string): Promise<void>;
   deleteLegacySessions(): Promise<number>;
   asrStatus(): Promise<AsrStatus>;

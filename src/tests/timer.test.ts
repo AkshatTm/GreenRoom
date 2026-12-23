@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { capState, countdownState, formatClock } from "@/lib/timer";
+import {
+  capState,
+  countdownState,
+  effectiveRecordingCapSeconds,
+  elapsedTimerState,
+  formatClock,
+} from "@/lib/timer";
 
 describe("formatClock", () => {
   it("formats minutes and padded seconds", () => {
@@ -47,5 +53,27 @@ describe("capState", () => {
 
   it("is capped at the limit", () => {
     expect(capState(600, 600, 60)).toBe("capped");
+  });
+});
+
+describe("elapsedTimerState", () => {
+  it("formats elapsed time in normal phase without overtime", () => {
+    expect(elapsedTimerState(0)).toEqual({ label: "0:00", phase: "normal", isOvertime: false });
+    expect(elapsedTimerState(125)).toEqual({ label: "2:05", phase: "normal", isOvertime: false });
+  });
+});
+
+describe("effectiveRecordingCapSeconds", () => {
+  it("disables recording cap when speaking target is null or non-positive", () => {
+    expect(effectiveRecordingCapSeconds(null, 600)).toBe(0);
+    expect(effectiveRecordingCapSeconds(0, 600)).toBe(0);
+    expect(effectiveRecordingCapSeconds(-5, 600)).toBe(0);
+  });
+
+  it("uses at least defaultCapSeconds or targetSeconds + 300", () => {
+    expect(effectiveRecordingCapSeconds(180, 600)).toBe(600);
+    expect(effectiveRecordingCapSeconds(300, 600)).toBe(600);
+    expect(effectiveRecordingCapSeconds(420, 600)).toBe(720);
+    expect(effectiveRecordingCapSeconds(600, 600)).toBe(900);
   });
 });

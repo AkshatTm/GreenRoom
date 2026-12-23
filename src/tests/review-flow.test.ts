@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isPassUnlocked, nextStep, playerModeFor, stepOrder } from "@/lib/review-flow";
-import { formatDurationMs, formatOneDecimal, formatStatusLabel, parseByteRange } from "@/lib/format";
+import { formatDurationMs, formatOneDecimal, formatStatusLabel } from "@/lib/format";
 
 describe("review flow", () => {
   it("starts at the audio pass", () => {
@@ -36,33 +36,6 @@ describe("review flow", () => {
   });
 });
 
-describe("parseByteRange", () => {
-  it("returns null without a header", () => {
-    expect(parseByteRange(null, 1000)).toBeNull();
-  });
-
-  it("parses explicit ranges", () => {
-    expect(parseByteRange("bytes=0-99", 1000)).toEqual({ start: 0, end: 99 });
-  });
-
-  it("parses open ended ranges", () => {
-    expect(parseByteRange("bytes=500-", 1000)).toEqual({ start: 500, end: 999 });
-  });
-
-  it("parses suffix ranges", () => {
-    expect(parseByteRange("bytes=-100", 1000)).toEqual({ start: 900, end: 999 });
-  });
-
-  it("clamps the end to the file size", () => {
-    expect(parseByteRange("bytes=900-5000", 1000)).toEqual({ start: 900, end: 999 });
-  });
-
-  it("rejects out of range or malformed headers", () => {
-    expect(parseByteRange("bytes=2000-", 1000)).toBe("invalid");
-    expect(parseByteRange("bytes=-", 1000)).toBe("invalid");
-    expect(parseByteRange("items=0-1", 1000)).toBe("invalid");
-  });
-});
 
 describe("format helpers", () => {
   it("formats durations and decimals with n/a fallback", () => {

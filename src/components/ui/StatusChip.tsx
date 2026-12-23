@@ -1,3 +1,4 @@
+import { Check, RotateCcw, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/format";
 import type { JobState } from "@/api/types";
 
@@ -8,21 +9,31 @@ type StatusChipProps = {
   onRetry?: () => void;
 };
 
-export function StatusChip({ state, progress, etaSeconds, onRetry }: StatusChipProps) {
+export function StatusChip({
+  state,
+  progress,
+  etaSeconds,
+  onRetry,
+}: StatusChipProps) {
   if (state === "error") {
     return (
       <button
         type="button"
         onClick={onRetry}
-        className="inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-pill border border-tally bg-hl-sound px-2.5 text-[12px] font-medium text-tally transition-colors duration-[var(--dur-fast)] hover:bg-tally/25"
+        className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-pill border border-tally bg-hl-sound px-3 text-[12px] font-medium text-tally transition-colors duration-[var(--dur-fast)] hover:bg-tally/25 md:h-7"
       >
-        <span>Failed — Retry</span>
+        <TriangleAlert aria-hidden="true" size={16} strokeWidth={1.8} />
+        <span>Failed</span>
+        <span className="ml-1 inline-flex items-center gap-1 text-text">
+          <RotateCcw aria-hidden="true" size={16} strokeWidth={1.8} />
+          Retry
+        </span>
       </button>
     );
   }
 
   let label = "Queued";
-  let tone = "border-border bg-surface-2 text-text-faint";
+  let tone = "border-border bg-surface-2 text-text-muted";
 
   if (state === "transcribing") {
     const pct =
@@ -48,10 +59,13 @@ export function StatusChip({ state, progress, etaSeconds, onRetry }: StatusChipP
   return (
     <span
       className={cn(
-        "tabular-nums inline-flex h-6 items-center rounded-pill border px-2.5 text-[12px] font-medium",
+        "tabular-nums inline-flex h-6 items-center gap-1 rounded-pill border px-2.5 text-[12px] font-medium",
         tone,
       )}
     >
+      {state === "done" && (
+        <Check aria-hidden="true" size={16} strokeWidth={1.8} />
+      )}
       {label}
     </span>
   );

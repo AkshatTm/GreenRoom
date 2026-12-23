@@ -40,3 +40,17 @@ export function capState(
   if (elapsedSeconds >= capSeconds - warningSeconds) return "warning";
   return "ok";
 }
+
+export function elapsedTimerState(elapsedSeconds: number): CountdownState {
+  return { label: formatClock(elapsedSeconds), phase: "normal", isOvertime: false };
+}
+
+export function effectiveRecordingCapSeconds(
+  targetSeconds: number | null,
+  defaultCapSeconds: number,
+): number {
+  if (targetSeconds === null || targetSeconds <= 0) {
+    return 0;
+  }
+  return Math.max(defaultCapSeconds, targetSeconds + 300);
+}

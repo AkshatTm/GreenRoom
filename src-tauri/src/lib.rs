@@ -12,6 +12,7 @@ pub mod progress;
 pub mod report;
 pub mod scoring;
 pub mod settings;
+pub mod sync;
 pub mod topics;
 
 use std::sync::Mutex;
@@ -209,8 +210,8 @@ pub fn run() {
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Destroyed = event {
                 let state = window.state::<AppState>();
+                state.asr.kill_for_exit();
                 state.capture.shutdown_all();
-                state.asr.shutdown();
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -244,6 +245,8 @@ pub fn run() {
             commands::get_progress,
             commands::delete_session,
             commands::delete_legacy_sessions,
+            commands::sync_export,
+            commands::sync_import,
             commands::asr_status,
             commands::asr_setup,
             commands::asr_self_test,

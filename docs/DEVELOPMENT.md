@@ -29,6 +29,14 @@ npm run dev:mock
 
 Opens `http://localhost:1420` backed by `src/api/mock.ts` with realistic v3, in-review, and legacy sessions plus Cycle 1 (`37/150` done). Visit `/gallery` to inspect every UI primitive.
 
+### Browser edition
+
+```powershell
+npm run dev:web
+```
+
+Opens `http://localhost:1430` with the landing page at `/` and the app under `/app`, backed by `src/api/web.ts` with the real camera, microphone and IndexedDB. `npm run build:web` makes the production build. See [WEB.md](WEB.md).
+
 ### Desktop development mode (full Tauri + Rust + FFmpeg)
 
 ```powershell
@@ -53,7 +61,8 @@ GreenRoom/
 - **No comments in source files** (`//`, `/* */`, `///`, docstrings, `#`) across Rust, TypeScript, CSS, Python, PowerShell, NSIS, and YAML workflows. Documentation belongs in Markdown under `docs/`.
 - **Design tokens only**: every UI component uses variables from `src/design/tokens.css` mapped in Tailwind 4 `@theme`. Zero raw hex values or default Tailwind colour palettes in `src/` (allowlisted: `assets/brand/`). Every new component appears in `src/screens/GalleryScreen.tsx`.
 - **Rubric as config**: never hardcode rubric text, anchors, techniques, or band numbers in code.
-- **No browser capture APIs** in `src/`.
+- **Browser capture APIs only in `src/api/web*`**. Screens talk to `GreenRoomApi` and never to `navigator.mediaDevices`.
+- **One layout tree in `LayoutShell`**. Focus mode hides the sidebar and must not swap the tree, because a different tree remounts the practice screen and restarts the session. `src/tests/practice-flow.test.tsx` guards this.
 - **Pin every new dependency** to an exact version (`=x.y.z` in `Cargo.toml`, exact in `package.json`, `asr/uv.lock` committed).
 - **Never edit Migration 1 or Migration 2** after release; add Migration 3 for future schema changes.
 
@@ -62,12 +71,12 @@ GreenRoom/
 ### Add a Tauri command
 1. Implement the `#[tauri::command]` function in `src-tauri/src/commands/mod.rs` returning `AppResult<T>`.
 2. Register it in `tauri::generate_handler![...]` in `src-tauri/src/lib.rs`.
-3. Add the method and types to `src/api/types.ts`, `src/api/tauri.ts`, and `src/api/mock.ts`.
+3. Add the method and types to `src/api/types.ts`, `src/api/tauri.ts`, `src/api/web.ts`, and `src/api/mock.ts`.
 
 ### Add a screen
 1. Create the component in `src/screens/` using primitives from `@/components/ui`.
 2. Register its route in `src/App.tsx` and, if top-level, add it to `navItems` in `src/components/LayoutShell.tsx`.
-3. Verify at `1280×800` and `1100×720` in `npm run dev:mock`.
+3. Follow [DESIGN.md](../DESIGN.md) and verify at `1280×800`, `1100×720` and `390×844` in `npm run dev:mock`.
 
 ### Add a metric
 1. Add the field to `SessionMetrics` in `src-tauri/src/metrics/mod.rs` (with `#[serde(default)]` for backwards compatibility with stored JSON).

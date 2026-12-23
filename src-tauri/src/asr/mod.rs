@@ -3,7 +3,8 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError, TryLockError};
 use std::thread;
 
 use chrono::Utc;
@@ -110,12 +111,23 @@ pub fn worker_env_vars(dirs: &DataDirs, offline: bool) -> Vec<(String, String)> 
 }
 
 struct WorkerProcess {
-    child: Child,
+    child: Arc<Mutex<Child>>,
     stdin: ChildStdin,
     stdout: BufReader<ChildStdout>,
     loaded_model: Option<String>,
     loaded_device: Option<String>,
     offline: bool,
+}
+
+fn has_exited(child: &Mutex<Child>) -> bool {
+    let mut child = child.lock().unwrap_or_else(PoisonError::into_inner);
+    !matches!(child.try_wait(), Ok(None))
+}
+
+fn kill_child(child: &Mutex<Child>) {
+    let mut child = child.lock().unwrap_or_else(PoisonError::into_inner);
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
 impl WorkerProcess {
@@ -126,13 +138,14 @@ impl WorkerProcess {
         });
         let _ = writeln!(self.stdin, "{req}");
         let _ = self.stdin.flush();
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        kill_child(&self.child);
     }
 }
 
 pub struct AsrManager {
     worker: Mutex<Option<WorkerProcess>>,
+    live_child: Mutex<Option<Arc<Mutex<Child>>>>,
+    exiting: AtomicBool,
     last_error: Mutex<Option<String>>,
 }
 
@@ -146,6 +159,8 @@ impl AsrManager {
     pub fn new() -> Self {
         Self {
             worker: Mutex::new(None),
+            live_child: Mutex::new(None),
+            exiting: AtomicBool::new(false),
             last_error: Mutex::new(None),
         }
     }
@@ -207,13 +222,26 @@ impl AsrManager {
         let (gpu_name, driver_version) = Self::detect_nvidia_gpu();
         let last_error = self.last_error.lock().ok().and_then(|g| g.clone());
 
-        let mut guard = self
-            .worker
-            .lock()
-            .map_err(|e| AppError::asr(e.to_string()))?;
+        let mut guard = match self.worker.try_lock() {
+            Ok(guard) => guard,
+            Err(TryLockError::WouldBlock) => {
+                return Ok(AsrStatus {
+                    env_ready,
+                    model_ready,
+                    worker_running: true,
+                    model_loaded: model_ready,
+                    device: Some(if gpu_name.is_some() { "cuda" } else { "cpu" }.to_string()),
+                    gpu_name,
+                    driver_version,
+                    model: None,
+                    last_error,
+                });
+            }
+            Err(TryLockError::Poisoned(e)) => return Err(AppError::asr(e.to_string())),
+        };
 
         if let Some(ref mut proc) = *guard {
-            if let Ok(Some(_)) = proc.child.try_wait() {
+            if has_exited(&proc.child) {
                 *guard = None;
             } else {
                 let req = serde_json::json!({
@@ -255,12 +283,13 @@ impl AsrManager {
     }
 
     fn ensure_worker_locked<'a>(
+        &self,
         guard: &'a mut Option<WorkerProcess>,
         dirs: &DataDirs,
         offline: bool,
     ) -> AppResult<&'a mut WorkerProcess> {
         let alive_matching = match guard.as_mut() {
-            Some(proc) => proc.offline == offline && matches!(proc.child.try_wait(), Ok(None)),
+            Some(proc) => proc.offline == offline && !has_exited(&proc.child),
             None => false,
         };
         if alive_matching {
@@ -314,6 +343,7 @@ impl AsrManager {
             });
         }
 
+        let child = self.register_child(child)?;
         *guard = Some(WorkerProcess {
             child,
             stdin,
@@ -353,7 +383,7 @@ impl AsrManager {
             .worker
             .lock()
             .map_err(|e| AppError::asr(e.to_string()))?;
-        let proc = Self::ensure_worker_locked(&mut guard, dirs, offline)?;
+        let proc = self.ensure_worker_locked(&mut guard, dirs, offline)?;
         let req = serde_json::json!({
             "id": Uuid::new_v4().to_string(),
             "type": "load",
@@ -396,7 +426,7 @@ impl AsrManager {
             .lock()
             .map_err(|e| AppError::asr(e.to_string()))?;
         let offline = has_cached_models(dirs);
-        let proc = Self::ensure_worker_locked(&mut guard, dirs, offline)?;
+        let proc = self.ensure_worker_locked(&mut guard, dirs, offline)?;
         if proc.loaded_model.as_deref() != Some(model)
             || proc.loaded_device.as_deref() != Some(device)
         {
@@ -618,6 +648,49 @@ impl AsrManager {
         Ok(test_res)
     }
 
+    fn register_child(&self, child: Child) -> AppResult<Arc<Mutex<Child>>> {
+        let child = Arc::new(Mutex::new(child));
+        let mut live = self
+            .live_child
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if self.is_exiting() {
+            kill_child(&child);
+            return Err(AppError::asr("Green Room is closing"));
+        }
+        *live = Some(Arc::clone(&child));
+        Ok(child)
+    }
+
+    pub fn is_exiting(&self) -> bool {
+        self.exiting.load(Ordering::SeqCst)
+    }
+
+    pub fn cancel_transcription(&self) {
+        let live = self
+            .live_child
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Some(child) = live {
+            kill_child(&child);
+        }
+    }
+
+    pub fn kill_for_exit(&self) {
+        let live = {
+            let mut live = self
+                .live_child
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            self.exiting.store(true, Ordering::SeqCst);
+            live.take()
+        };
+        if let Some(child) = live {
+            kill_child(&child);
+        }
+    }
+
     pub fn shutdown(&self) {
         if let Ok(mut guard) = self.worker.lock() {
             if let Some(proc) = guard.take() {
@@ -728,5 +801,91 @@ mod tests {
             offline.get("TRANSFORMERS_OFFLINE").map(String::as_str),
             Some("1")
         );
+    }
+
+    fn silent_worker(manager: &AsrManager) -> WorkerProcess {
+        let mut child = Command::new(resolve_sidecar_path("ffmpeg").unwrap())
+            .creation_flags(CREATE_NO_WINDOW)
+            .args(["-hide_banner", "-loglevel", "quiet", "-f", "rawvideo"])
+            .args(["-pix_fmt", "yuv420p", "-s", "64x64", "-i", "pipe:0", "-f", "null", "-"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let stdin = child.stdin.take().unwrap();
+        let stdout = BufReader::new(child.stdout.take().unwrap());
+        WorkerProcess {
+            child: manager.register_child(child).unwrap(),
+            stdin,
+            stdout,
+            loaded_model: None,
+            loaded_device: None,
+            offline: false,
+        }
+    }
+
+    #[test]
+    fn closing_the_app_does_not_wait_for_a_transcription() {
+        let manager = Arc::new(AsrManager::new());
+        *manager.worker.lock().unwrap() = Some(silent_worker(&manager));
+        let child = Arc::clone(&manager.worker.lock().unwrap().as_ref().unwrap().child);
+
+        let (locked_tx, locked_rx) = std::sync::mpsc::channel();
+        let busy = Arc::clone(&manager);
+        let transcribing = thread::spawn(move || {
+            let mut guard = busy.worker.lock().unwrap();
+            locked_tx.send(()).unwrap();
+            let request = serde_json::json!({ "type": "ping" });
+            send_and_wait(guard.as_mut().unwrap(), &request, &mut |_, _| {}).is_err()
+        });
+        locked_rx.recv().unwrap();
+
+        let (done_tx, done_rx) = std::sync::mpsc::channel();
+        let closing = Arc::clone(&manager);
+        thread::spawn(move || {
+            closing.kill_for_exit();
+            done_tx.send(()).unwrap();
+        });
+        let closed = done_rx.recv_timeout(std::time::Duration::from_secs(4));
+        if closed.is_err() {
+            kill_child(&child);
+        }
+        assert!(closed.is_ok());
+        assert!(transcribing.join().unwrap());
+        assert!(has_exited(&child));
+        assert!(manager.is_exiting());
+    }
+
+    #[test]
+    fn cancelling_a_transcription_leaves_the_manager_usable() {
+        let manager = Arc::new(AsrManager::new());
+        *manager.worker.lock().unwrap() = Some(silent_worker(&manager));
+        let child = Arc::clone(&manager.worker.lock().unwrap().as_ref().unwrap().child);
+
+        manager.cancel_transcription();
+        assert!(has_exited(&child));
+        assert!(!manager.is_exiting());
+
+        let next = silent_worker(&manager);
+        assert!(!has_exited(&next.child));
+        manager.cancel_transcription();
+        assert!(has_exited(&next.child));
+    }
+
+    #[test]
+    fn status_answers_while_the_worker_is_busy() {
+        let tmp = tempdir().unwrap();
+        let dirs = ensure_data_dirs(tmp.path()).unwrap();
+        let manager = Arc::new(AsrManager::new());
+        let held = manager.worker.lock().unwrap();
+
+        let (done_tx, done_rx) = std::sync::mpsc::channel();
+        let asking = Arc::clone(&manager);
+        thread::spawn(move || {
+            let _ = done_tx.send(asking.status(&dirs));
+        });
+        let status = done_rx.recv_timeout(std::time::Duration::from_secs(5));
+        drop(held);
+        assert!(status.expect("status blocked").unwrap().worker_running);
     }
 }

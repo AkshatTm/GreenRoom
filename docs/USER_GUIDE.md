@@ -2,6 +2,8 @@ Complete guide to practising, self-reviewing, exporting evaluator packs, and man
 
 # User guide
 
+This guide describes the Windows app. The browser edition has the same flow without transcripts and measurements: see [WEB.md](WEB.md).
+
 ## Screens overview
 
 ### Home
@@ -13,9 +15,10 @@ Home shows your streak, topic bank progress (`done/150`, active cycle), latest T
 ![Practice screen](screenshots/practice-1280x800.png)
 
 1. **Device check**: verify your live camera preview and microphone level meter (say a few words until the bar crosses into green above −40 dBFS). Press `G` to toggle the **Framing guide** overlay (horizontal eye line at one third from top, centre line, caption — never recorded). Click **Continue**.
-2. **Topic**: filter across 10 categories or stay on **All**, choose research length (`3:00` standard or `1:00 drill`), skip up to `max_topic_skips` times (`R`, default 2), or press `W` to enter a custom topic with a required category. Press `Enter` to start research.
-3. **Research**: take notes in the plan format `Plan: KWA → SPELT + VAP → PEEP | Stance: ...` (a live status line confirms detected techniques and stance). Press `K` to collapse or expand the **TechniqueCard** (hover any technique chip to see what it stands for and what "done right" looks like). **Yesterday's focus** and its target items appear below so you can prepare intentionally. Press `S` (or wait for 0:00) to enter the 3-second count-in.
-4. **Speak**: full focus mode hides the sidebar and frames the stage in red (`--tally`) while recording directly to a fragmented MP4 on disk. Press `I` when finishing your intro and `C` when starting your conclusion. At 9:00 a warning appears; at 10:00 Rust automatically stops recording cleanly. Press `Space` or `Esc` when finished.
+2. **Topic**: filter across 10 categories or stay on **All**, skip up to `max_topic_skips` times (`R`, default 2), or press `W` to enter a custom topic with a required category. Press `Enter` to continue.
+3. **Timers**: choose research time (no limit, or 1 to 60 minutes) and speaking time (no limit, or 1 to 60 minutes). Press `Enter` to start research, or `S` to skip straight to speaking.
+4. **Research**: take notes in the plan format `Plan: KWA → SPELT + VAP → PEEP | Stance: ...` (a live status line confirms detected techniques and stance). Press `K` to collapse or expand the **TechniqueCard** (hover any technique chip to see what it stands for and what "done right" looks like). **Yesterday's focus** and its target items appear below so you can prepare intentionally. Press `S` (or wait for 0:00) to enter the 3-second count-in, or `Esc` during the count-in to go back.
+5. **Speak**: full focus mode hides the sidebar and frames the stage in red (`--tally`) while recording directly to a fragmented MP4 on disk. Press `I` when finishing your intro and `C` when starting your conclusion. With a speaking limit, the clock counts down, turns amber near the end and then shows overtime. With no limit, it counts up. Press `Space` or `Esc` when finished.
 
 ### Three-pass self-review
 ![Review screen](screenshots/review-1280x800.png)
@@ -69,6 +72,14 @@ Tracks your streak, weekly session count, topic bank completion, 7 trend charts 
 
 Configure camera, microphone, resolution (`720p` / `1080p`), framing guide default, max topic skips (`0`–`5`), whether to include `MARKING_SCHEME.md` in evaluator packs, video encoder probe, CrisperWhisper model (`small` / `medium` / `turbo` / `large`) and device (`cuda` / `cpu`), run **Test transcription**, open the data or config folders, review config upgrade notices, or delete all legacy v2 sessions in one step.
 
+## Account and sync
+
+Optional. See [ACCOUNTS.md](ACCOUNTS.md) for what is uploaded and how deletion behaves.
+
+## Deleting sessions
+
+Use the bin on Home, the **Delete** button on Review and Summary, or tick several sessions in History and delete them together. Every delete asks for confirmation.
+
 ## Keyboard shortcuts
 
 Press `?` anywhere outside text inputs and Speak mode to open the in-app shortcuts reference.
@@ -80,9 +91,13 @@ Press `?` anywhere outside text inputs and Speak mode to open the in-app shortcu
 | Device check | `G` | Toggle framing guide overlay |
 | Topic | `R` | Skip topic (within skip limit) |
 | Topic | `W` | Write custom topic |
-| Topic | `Enter` | Start research |
+| Topic | `Enter` | Continue to timers |
+| Timers | `Enter` | Start research |
+| Timers | `S` | Skip research and speak |
+| Timers | `Esc` | Change topic |
 | Research | `K` | Collapse or expand TechniqueCard |
 | Research | `S` | Start speaking now |
+| Count-in | `Esc` | Cancel back to research |
 | Speak | `I` | Mark end of intro |
 | Speak | `C` | Mark start of conclusion |
 | Speak | `Space` / `Esc` | Stop recording |

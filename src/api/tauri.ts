@@ -23,6 +23,7 @@ import type {
   SessionSummaryRow,
   SettingsPatch,
   TopicState,
+  SyncSession,
 } from "./types";
 import type { PassId, RubricBundle } from "@/lib/config";
 import type { Ratings } from "@/lib/scoring";
@@ -63,12 +64,15 @@ export const tauriApi: GreenRoomApi = {
 
   stopMicMeter: () => invoke<void>("stop_mic_meter"),
 
-  startRecording: (onFrame) => {
+  startRecording: (onFrame, maxRecordingSeconds) => {
     const channel = new Channel<ArrayBuffer | Uint8Array | number[]>();
     channel.onmessage = (payload) => {
       onFrame(toUint8Array(payload));
     };
-    return invoke<void>("start_recording", { onFrame: channel });
+    return invoke<void>("start_recording", {
+      onFrame: channel,
+      ...(maxRecordingSeconds !== undefined ? { maxRecordingSeconds } : {}),
+    });
   },
 
   markHotkey: (kind) => invoke<number>("mark_hotkey", { kind }),
@@ -106,6 +110,8 @@ export const tauriApi: GreenRoomApi = {
     invoke<PackExportResult | null>("save_evaluator_pack", { id }),
   copyReport: (id: string) => invoke<void>("copy_report", { id }),
   getProgress: () => invoke<ProgressData>("get_progress"),
+  syncExport: () => invoke<SyncSession[]>("sync_export"),
+  syncImport: (session) => invoke<void>("sync_import", { session }),
   deleteSession: (id: string) => invoke<void>("delete_session", { id }),
   deleteLegacySessions: () => invoke<number>("delete_legacy_sessions"),
   asrStatus: () => invoke<AsrStatus>("asr_status"),

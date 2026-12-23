@@ -137,17 +137,15 @@ export const topicCategoryOrder = [
   "Proverbs & philosophy",
 ] as const;
 
-export function isPassId(value: string): value is PassId {
-  return value === "audio" || value === "video" || value === "both";
-}
-
 export const defaultThresholds: Thresholds = thresholdsJson as Thresholds;
 export const defaultChecklists: ChecklistsConfig = checklistsJson as ChecklistsConfig;
 export const defaultTechniques: TechniquesConfig = techniquesJson as TechniquesConfig;
 export const defaultScoring: ScoringConfig = scoringJson as ScoringConfig;
 export const defaultTopics: TopicEntry[] = topicsJson as TopicEntry[];
-export const defaultSoundFillers: string[] = fillersSoundJson as string[];
-export const defaultCandidateFillers: string[] = fillersCandidateJson as string[];
+const defaultSoundFillers: string[] = fillersSoundJson as string[];
+const defaultCandidateFillers: string[] = fillersCandidateJson as string[];
+export const soundFillers: string[] = defaultSoundFillers;
+export const candidateFillers: string[] = defaultCandidateFillers;
 
 export const defaultRubric: RubricBundle = {
   thresholds: defaultThresholds,
@@ -161,8 +159,6 @@ export const defaultRubric: RubricBundle = {
 
 export const thresholds: Thresholds = defaultThresholds;
 export const passDefinitions: PassDefinition[] = defaultChecklists.passes;
-export const soundFillers: string[] = defaultSoundFillers;
-export const candidateFillers: string[] = defaultCandidateFillers;
 export const passOrder: PassId[] = ["audio", "video", "both"];
 
 export function passDefinition(

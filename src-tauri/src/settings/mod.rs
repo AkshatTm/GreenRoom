@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use rusqlite::{params, Connection, OptionalExtension};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::error::AppResult;
 
@@ -62,22 +62,36 @@ impl Default for AppSettings {
     }
 }
 
+fn present<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(Some)
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsPatch {
+    #[serde(default, deserialize_with = "present")]
     pub camera_name: Option<Option<String>>,
+    #[serde(default, deserialize_with = "present")]
     pub mic_name: Option<Option<String>>,
     pub resolution: Option<String>,
     pub fps: Option<u32>,
+    #[serde(default, deserialize_with = "present")]
     pub encoder: Option<Option<String>>,
     pub asr_model: Option<String>,
     pub asr_device: Option<String>,
     pub setup_completed: Option<bool>,
     pub setup_skipped: Option<bool>,
+    #[serde(default, deserialize_with = "present")]
     pub max_topic_skips: Option<Option<u32>>,
     pub include_scheme_in_pack: Option<bool>,
     pub framing_guide_default: Option<bool>,
+    #[serde(default, deserialize_with = "present")]
     pub last_pack_folder: Option<Option<String>>,
+    #[serde(default, deserialize_with = "present")]
     pub config_upgrade_notice: Option<Option<String>>,
 }
 

@@ -32,7 +32,7 @@ export function skipButtonState(skipsLeft: number): {
 } {
   const safe = Math.max(0, skipsLeft);
   return {
-    label: `Skip topic · ${safe} left`,
+    label: `Skip topic, ${safe} left`,
     disabled: safe <= 0,
   };
 }

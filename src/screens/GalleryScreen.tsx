@@ -1,16 +1,16 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Button,
   ChecklistRow,
   CoverageRow,
   Dialog,
   EmptyState,
+  FilterChip,
   ItemMultiSelect,
   Kbd,
   LevelMeter,
   MetricTile,
   NotesGroup,
-  Panel,
   PillarHeader,
   RedFlagList,
   SegmentedRating,
@@ -23,25 +23,81 @@ import {
   TranscriptLine,
   type DecoratedWord,
 } from "@/components/ui";
+import { DeleteSessionButton } from "@/components/session/DeleteSessionButton";
+import { JobNotice } from "@/components/review/JobNotice";
+import { TimePicker } from "@/components/session/TimePicker";
 import { useAppContext } from "@/components/AppContext";
 import { allChecklistItems } from "@/lib/config";
 
 const sampleWords: DecoratedWord[] = [
-  { word: "So", start: 1.0, end: 1.2, highlight: "candidate", pauseAfterSeconds: null },
-  { word: "[UM]", start: 1.3, end: 1.6, highlight: "sound", pauseAfterSeconds: null },
-  { word: "the", start: 1.7, end: 1.85, highlight: "none", pauseAfterSeconds: null },
-  { word: "the", start: 1.9, end: 2.05, highlight: "repeat", pauseAfterSeconds: 2.8 },
-  { word: "point", start: 4.85, end: 5.2, highlight: "none", pauseAfterSeconds: null },
-  { word: "is", start: 5.25, end: 5.4, highlight: "none", pauseAfterSeconds: null },
-  { word: "clarity.", start: 5.45, end: 5.9, highlight: "none", pauseAfterSeconds: null },
+  {
+    word: "So",
+    start: 1.0,
+    end: 1.2,
+    highlight: "candidate",
+    pauseAfterSeconds: null,
+  },
+  {
+    word: "[UM]",
+    start: 1.3,
+    end: 1.6,
+    highlight: "sound",
+    pauseAfterSeconds: null,
+  },
+  {
+    word: "the",
+    start: 1.7,
+    end: 1.85,
+    highlight: "none",
+    pauseAfterSeconds: null,
+  },
+  {
+    word: "the",
+    start: 1.9,
+    end: 2.05,
+    highlight: "repeat",
+    pauseAfterSeconds: 2.8,
+  },
+  {
+    word: "point",
+    start: 4.85,
+    end: 5.2,
+    highlight: "none",
+    pauseAfterSeconds: null,
+  },
+  {
+    word: "is",
+    start: 5.25,
+    end: 5.4,
+    highlight: "none",
+    pauseAfterSeconds: null,
+  },
+  {
+    word: "clarity.",
+    start: 5.45,
+    end: 5.9,
+    highlight: "none",
+    pauseAfterSeconds: null,
+  },
 ];
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="min-w-0 border-t border-border pt-6">
+      <h2 className="m-0 text-[20px] font-semibold text-text">{title}</h2>
+      {children}
+    </section>
+  );
+}
 
 export function GalleryScreen() {
   const { showToast, rubric } = useAppContext();
   const [ratingA, setRatingA] = useState<number | undefined>(0);
   const [ratingB, setRatingB] = useState<number | undefined>(1);
   const [ratingC, setRatingC] = useState<number | undefined>(2);
-  const [ratingUnrated, setRatingUnrated] = useState<number | undefined>(undefined);
+  const [ratingUnrated, setRatingUnrated] = useState<number | undefined>(
+    undefined,
+  );
   const [expandedRow, setExpandedRow] = useState<string | null>("A6");
   const [checkedFlags, setCheckedFlags] = useState<string[]>(["RF-C1"]);
   const [notes, setNotes] = useState<Record<string, string>>({
@@ -49,33 +105,40 @@ export function GalleryScreen() {
     princess: "",
   });
   const [techCollapsed, setTechCollapsed] = useState(false);
-  const [selectedFocusItems, setSelectedFocusItems] = useState<string[]>(["A6", "B6"]);
+  const [selectedFocusItems, setSelectedFocusItems] = useState<string[]>([
+    "A6",
+    "B6",
+  ]);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [chip, setChip] = useState("All");
+  const [seconds, setSeconds] = useState<number | null>(180);
 
   const items = allChecklistItems(rubric.checklists);
   const a1 = items.find((i) => i.id === "A1")!;
   const a6 = items.find((i) => i.id === "A6")!;
   const a7 = items.find((i) => i.id === "A7")!;
-  const passCFlags = rubric.checklists.passes.find((p) => p.pass === "both")?.red_flags ?? [];
+  const passCFlags =
+    rubric.checklists.passes.find((p) => p.pass === "both")?.red_flags ?? [];
   const techCategory = rubric.techniques.categories[1];
 
   return (
     <div className="flex flex-col gap-8">
       <div>
-        <h1 className="m-0 text-[28px] font-semibold text-text">Component gallery</h1>
+        <h1 className="m-0 text-[28px] font-semibold text-text">
+          Component gallery
+        </h1>
         <p className="mt-1 mb-0 text-[14px] text-text-muted">
-          Every primitive in Section 15.5 shown across all states for visual QA.
+          Every shared component in its main states, for visual QA.
         </p>
       </div>
 
-      <Panel>
-        <h2 className="m-0 text-[20px] font-semibold text-text">Buttons and Kbd</h2>
+      <Section title="Buttons and Kbd">
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <Button variant="primary" kbd="Enter">
             Start practice
           </Button>
           <Button variant="secondary" kbd="R">
-            Skip topic · 2 left
+            Skip topic (2 left)
           </Button>
           <Button variant="ghost">Skip for now</Button>
           <Button variant="danger" kbd="Space">
@@ -97,19 +160,28 @@ export function GalleryScreen() {
           <Kbd>D</Kbd>
           <Kbd>?</Kbd>
         </div>
-      </Panel>
+      </Section>
 
-      <Panel>
-        <h2 className="m-0 text-[20px] font-semibold text-text">
-          SegmentedRating, PillarHeader and ChecklistRow
-        </h2>
+      <Section title="SegmentedRating, PillarHeader and ChecklistRow">
         <div className="mt-4 flex flex-wrap items-center gap-4">
-          <SegmentedRating value={ratingA} onChange={setRatingA} label="Sample Missing" />
-          <SegmentedRating value={ratingB} onChange={setRatingB} label="Sample Partly" />
-          <SegmentedRating value={ratingC} onChange={setRatingC} label="Sample Strong" />
+          <SegmentedRating
+            value={ratingA}
+            onChange={setRatingA}
+            label="Sample Missing"
+          />
+          <SegmentedRating
+            value={ratingB}
+            onChange={setRatingB}
+            label="Sample Partly"
+          />
+          <SegmentedRating
+            value={ratingC}
+            onChange={setRatingC}
+            label="Sample Strong"
+          />
         </div>
         <div className="mt-4 overflow-hidden rounded-control border border-border bg-bg">
-          <PillarHeader icon="👸" label="Queen — Delivery" rated={2} total={3} />
+          <PillarHeader icon="" label="Queen: Delivery" rated={2} total={3} />
           <ChecklistRow
             id={a1.id}
             label={a1.label}
@@ -118,7 +190,9 @@ export function GalleryScreen() {
             anchor2={a1.anchor_2}
             value={ratingC}
             expanded={expandedRow === a1.id}
-            onToggleExpand={() => setExpandedRow((p) => (p === a1.id ? null : a1.id))}
+            onToggleExpand={() =>
+              setExpandedRow((p) => (p === a1.id ? null : a1.id))
+            }
             onChange={setRatingC}
           />
           <ChecklistRow
@@ -131,7 +205,9 @@ export function GalleryScreen() {
             focused
             isFocusTarget
             expanded={expandedRow === a6.id}
-            onToggleExpand={() => setExpandedRow((p) => (p === a6.id ? null : a6.id))}
+            onToggleExpand={() =>
+              setExpandedRow((p) => (p === a6.id ? null : a6.id))
+            }
             onChange={setRatingB}
           />
           <ChecklistRow
@@ -143,14 +219,15 @@ export function GalleryScreen() {
             value={ratingUnrated}
             unratedError
             expanded={expandedRow === a7.id}
-            onToggleExpand={() => setExpandedRow((p) => (p === a7.id ? null : a7.id))}
+            onToggleExpand={() =>
+              setExpandedRow((p) => (p === a7.id ? null : a7.id))
+            }
             onChange={setRatingUnrated}
           />
         </div>
-      </Panel>
+      </Section>
 
-      <Panel>
-        <h2 className="m-0 text-[20px] font-semibold text-text">RedFlagList and NotesGroup</h2>
+      <Section title="RedFlagList and NotesGroup">
         <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
           <div className="overflow-hidden rounded-control border border-border bg-bg">
             <div className="px-4 pt-3 text-[12px] font-medium text-text-muted">
@@ -162,7 +239,9 @@ export function GalleryScreen() {
               revealed={false}
               onToggle={(flagId) =>
                 setCheckedFlags((prev) =>
-                  prev.includes(flagId) ? prev.filter((x) => x !== flagId) : [...prev, flagId],
+                  prev.includes(flagId)
+                    ? prev.filter((x) => x !== flagId)
+                    : [...prev, flagId],
                 )
               }
             />
@@ -186,15 +265,14 @@ export function GalleryScreen() {
             pillars={["queen", "princess"]}
             values={notes}
             currentTimeSeconds={95}
-            onChange={(pillar, text) => setNotes((prev) => ({ ...prev, [pillar]: text }))}
+            onChange={(pillar, text) =>
+              setNotes((prev) => ({ ...prev, [pillar]: text }))
+            }
           />
         </div>
-      </Panel>
+      </Section>
 
-      <Panel>
-        <h2 className="m-0 text-[20px] font-semibold text-text">
-          TechniqueCard, ItemMultiSelect and CoverageRow
-        </h2>
+      <Section title="TechniqueCard, ItemMultiSelect and CoverageRow">
         <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
           <TechniqueCard
             categoryRow={techCategory}
@@ -211,18 +289,19 @@ export function GalleryScreen() {
             />
             <div className="flex flex-col gap-2.5 rounded-control border border-border bg-bg p-4">
               <CoverageRow category="Technology" done={12} total={15} />
-              <CoverageRow category="Politics & governance" done={6} total={15} />
+              <CoverageRow
+                category="Politics & governance"
+                done={6}
+                total={15}
+              />
               <CoverageRow category="Abstract" done={0} total={15} />
             </div>
           </div>
         </div>
-      </Panel>
+      </Section>
 
-      <Panel>
-        <h2 className="m-0 text-[20px] font-semibold text-text">
-          Stage, TimerDisplay, TimeBar and LevelMeter
-        </h2>
-        <div className="mt-4 grid grid-cols-2 gap-4">
+      <Section title="Stage, TimerDisplay, TimeBar and LevelMeter">
+        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
           <Stage className="aspect-video">
             <div className="flex h-full w-full items-center justify-center text-text-muted">
               Idle stage
@@ -263,10 +342,9 @@ export function GalleryScreen() {
             <LevelMeter dbfs={-1} label="Clipping (-1 dBFS)" />
           </div>
         </div>
-      </Panel>
+      </Section>
 
-      <Panel>
-        <h2 className="m-0 text-[20px] font-semibold text-text">StatusChip and StepperRail</h2>
+      <Section title="StatusChip and StepperRail">
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <StatusChip state="queued" />
           <StatusChip state="transcribing" progress={0.42} />
@@ -278,18 +356,37 @@ export function GalleryScreen() {
           <StepperRail
             onSelect={() => undefined}
             items={[
-              { id: "audio", label: "🎧 Audio only", subtitle: "85/100", state: "done" },
-              { id: "video", label: "🎥 Video only", subtitle: "In progress", state: "current" },
-              { id: "both", label: "🎬 Both", subtitle: "Not started", state: "locked" },
-              { id: "focus", label: "Focus check", subtitle: "Not started", state: "locked" },
+              {
+                id: "audio",
+                label: "Audio only",
+                subtitle: "85/100",
+                state: "done",
+              },
+              {
+                id: "video",
+                label: "Video only",
+                subtitle: "In progress",
+                state: "current",
+              },
+              {
+                id: "both",
+                label: "Both",
+                subtitle: "Not started",
+                state: "locked",
+              },
+              {
+                id: "focus",
+                label: "Focus check",
+                subtitle: "Not started",
+                state: "locked",
+              },
             ]}
           />
         </div>
-      </Panel>
+      </Section>
 
-      <Panel>
-        <h2 className="m-0 text-[20px] font-semibold text-text">MetricTile</h2>
-        <div className="mt-4 grid grid-cols-4 gap-4">
+      <Section title="MetricTile">
+        <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
           <MetricTile
             label="um/uh per min"
             value="3.4"
@@ -310,10 +407,9 @@ export function GalleryScreen() {
           />
           <MetricTile label="Loading state" value="" loading />
         </div>
-      </Panel>
+      </Section>
 
-      <Panel>
-        <h2 className="m-0 text-[20px] font-semibold text-text">TranscriptLine</h2>
+      <Section title="TranscriptLine">
         <div className="mt-3">
           <TranscriptLine
             startSeconds={1}
@@ -322,12 +418,80 @@ export function GalleryScreen() {
             onSeek={(t) => showToast(`Seeked to ${t.toFixed(1)} s`)}
           />
         </div>
-      </Panel>
+      </Section>
 
-      <Panel>
-        <h2 className="m-0 text-[20px] font-semibold text-text">Toast, Dialog and EmptyState</h2>
+      <Section title="FilterChip and TimePicker">
+        <div className="mt-4 flex flex-wrap gap-2">
+          {["All", "Technology", "Abstract"].map((label) => (
+            <FilterChip
+              key={label}
+              selected={chip === label}
+              onClick={() => setChip(label)}
+            >
+              {label}
+            </FilterChip>
+          ))}
+        </div>
+        <div className="mt-4 max-w-[420px]">
+          <TimePicker
+            title="Research time"
+            presets={[
+              { label: "3 min", seconds: 180 },
+              { label: "5 min", seconds: 300 },
+              { label: "No limit", seconds: null },
+            ]}
+            value={seconds}
+            onChange={setSeconds}
+            summary={
+              seconds === null ? "No time limit." : `${seconds / 60} minutes.`
+            }
+          />
+        </div>
+      </Section>
+
+      <Section title="DeleteSessionButton and JobNotice">
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <Button variant="secondary" size="sm" onClick={() => showToast("Report copied")}>
+          {[false, true].map((iconOnly) => (
+            <DeleteSessionButton
+              key={String(iconOnly)}
+              iconOnly={iconOnly}
+              session={{
+                id: "gallery-example",
+                sessionNumber: 0,
+                topic: "Example session",
+              }}
+              onDeleted={() => undefined}
+            />
+          ))}
+        </div>
+        <div className="mt-4 flex max-w-[480px] flex-col gap-4">
+          {(["transcribing", "error"] as const).map((state) => (
+            <JobNotice
+              key={state}
+              job={{
+                id: 0,
+                sessionId: "gallery-example",
+                state,
+                errorMessage:
+                  state === "error" ? "The worker stopped unexpectedly." : null,
+                progress: 0.42,
+                etaSeconds: null,
+                createdAt: "",
+                updatedAt: "",
+              }}
+              onRetry={() => showToast("Retry queued")}
+            />
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Toast, Dialog and EmptyState">
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => showToast("Report copied")}
+          >
             Show toast
           </Button>
           <Button
@@ -342,17 +506,21 @@ export function GalleryScreen() {
           >
             Show action toast
           </Button>
-          <Button variant="secondary" size="sm" onClick={() => setDialogOpen(true)}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setDialogOpen(true)}
+          >
             Open dialog
           </Button>
         </div>
         <div className="mt-4">
           <EmptyState
-            message="Charts appear after two sessions."
+            message="Charts appear after your first reviewed session."
             action={<Button variant="primary">Start practice</Button>}
           />
         </div>
-      </Panel>
+      </Section>
 
       <Dialog
         open={dialogOpen}
@@ -360,7 +528,11 @@ export function GalleryScreen() {
         onClose={() => setDialogOpen(false)}
         actions={
           <>
-            <Button variant="secondary" size="sm" onClick={() => setDialogOpen(false)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setDialogOpen(false)}
+            >
               Cancel
             </Button>
             <Button
@@ -377,7 +549,8 @@ export function GalleryScreen() {
         }
       >
         <p className="m-0">
-          Dialogs stay centred at max 440 px with the primary action on the right.
+          Dialogs stay centred at max 440 px with the primary action on the
+          right.
         </p>
       </Dialog>
     </div>

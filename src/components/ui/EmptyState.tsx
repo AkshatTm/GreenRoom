@@ -11,7 +11,7 @@ export function EmptyState({ message, action, className }: EmptyStateProps) {
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center gap-4 rounded-panel border border-border bg-surface-1 px-6 py-12 text-center",
+        "flex flex-col items-center justify-center gap-4 border-y border-border px-4 py-12 text-center",
         className,
       )}
     >

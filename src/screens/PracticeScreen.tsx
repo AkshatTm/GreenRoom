@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Circle, CircleCheck } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import {
   api,
+  isWeb,
   type AppInfo,
   type AppSettings,
   type DevicesResponse,
@@ -9,9 +11,11 @@ import {
   type TopicState,
 } from "@/api";
 import { useAppContext } from "@/components/AppContext";
+import { StageDoor } from "@/components/scene/StageDoor";
 import { CameraCanvas } from "@/components/session/CameraCanvas";
 import {
   Button,
+  FilterChip,
   Kbd,
   LevelMeter,
   Panel,
@@ -20,6 +24,8 @@ import {
   TimeBar,
   TimerDisplay,
 } from "@/components/ui";
+import { TimePicker, type TimePreset } from "@/components/session/TimePicker";
+import { errorMessage } from "@/lib/format";
 import { allChecklistItems } from "@/lib/config";
 import {
   applyMark,
@@ -28,16 +34,29 @@ import {
   type Marks,
 } from "@/lib/marks";
 import { planLineStatus, skipButtonState } from "@/lib/review-helpers";
-import { capState, countdownState, formatClock } from "@/lib/timer";
+import {
+  capState,
+  countdownState,
+  effectiveRecordingCapSeconds,
+  elapsedTimerState,
+  formatClock,
+} from "@/lib/timer";
 import { buildCustomTopic, type Topic } from "@/lib/topics";
 
 type PracticePhase =
   | "device"
   | "topic"
+  | "timing"
   | "research"
   | "countin"
   | "speak"
   | "saving";
+
+function bankTopic(state: TopicState): Topic | null {
+  if (!state.offered) return null;
+  const { id, text, category } = state.offered.topic;
+  return { id, text, category, source: "bank" };
+}
 
 type PracticeLocationState = {
   presetTopic?: Topic;
@@ -52,10 +71,37 @@ const savingSteps: Array<{ key: SavingStageEvent["stage"]; label: string }> = [
 const notesPlaceholder =
   "Plan: <opening> → <body technique(s)> → <point technique> | Stance: <one line>\nExample: Plan: KWA → SPELT + VAP → PEEP | Stance: Delimitation is needed, but with a cap that protects states that controlled population.";
 
+const RESEARCH_PRESETS: TimePreset[] = [
+  { label: "No limit", seconds: null },
+  { label: "1 min", seconds: 60 },
+  { label: "3 min", seconds: 180 },
+  { label: "5 min", seconds: 300 },
+  { label: "10 min", seconds: 600 },
+];
+
+const SPEAK_PRESETS: TimePreset[] = [
+  { label: "2 min", seconds: 120 },
+  { label: "3 min", seconds: 180 },
+  { label: "5 min", seconds: 300 },
+  { label: "7 min", seconds: 420 },
+  { label: "10 min", seconds: 600 },
+  { label: "No limit", seconds: null },
+];
+
+function DeviceStatus({ ready, children }: { ready: boolean; children: ReactNode }) {
+  const Icon = ready ? CircleCheck : Circle;
+  return (
+    <div className={`flex items-center gap-2 ${ready ? "text-done" : "text-text-muted"}`}>
+      <Icon aria-hidden="true" size={16} strokeWidth={1.8} />
+      <span>{children}</span>
+    </div>
+  );
+}
+
 export function PracticeScreen() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { setFocusMode, showToast, rubric } = useAppContext();
+  const { setFocusMode, showToast, rubric, refreshStreak } = useAppContext();
   const thresholds = rubric.thresholds;
 
   const presetTopic = (location.state as PracticeLocationState)?.presetTopic ?? null;
@@ -81,7 +127,11 @@ export function PracticeScreen() {
   const [customCategory, setCustomCategory] = useState<string>(
     rubric.categories[0] ?? "Interview",
   );
-  const [researchLength, setResearchLength] = useState<number>(thresholds.research_seconds);
+  const [researchLength, setResearchLength] = useState<number | null>(null);
+  const [speakTargetSeconds, setSpeakTargetSeconds] = useState<number | null>(
+    thresholds.target_seconds,
+  );
+  const [returnPhaseAfterDevice, setReturnPhaseAfterDevice] = useState<PracticePhase | null>(null);
   const [techniqueCollapsed, setTechniqueCollapsed] = useState(false);
   const [previousFocus, setPreviousFocus] = useState<{ text: string; itemIds: string[] } | null>(
     null,
@@ -94,17 +144,26 @@ export function PracticeScreen() {
   const [countInLeft, setCountInLeft] = useState(thresholds.count_in_seconds);
 
   const [recordingLive, setRecordingLive] = useState(false);
+  const [recordingError, setRecordingError] = useState<string | null>(null);
+  const [recordingAttempt, setRecordingAttempt] = useState(0);
   const [speakElapsed, setSpeakElapsed] = useState(0);
   const [marks, setMarks] = useState<Marks>(emptyMarks);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [capWarningVisible, setCapWarningVisible] = useState(false);
   const [disconnectBanner, setDisconnectBanner] = useState<string | null>(null);
 
   const [savingStage, setSavingStage] = useState<SavingStageEvent["stage"]>("finalising");
   const stoppingRef = useRef(false);
   const speakStartTimeRef = useRef<number | null>(null);
+  const researchStartTimeRef = useRef<number | null>(null);
+  const researchElapsedRef = useRef(0);
+  const deviceRunRef = useRef(0);
+  const autoAdvancedRef = useRef(false);
   const topicRef = useRef<Topic | null>(topic);
   const notesRef = useRef(researchNotes);
-  const researchLengthRef = useRef(researchLength);
+  const researchLengthRef = useRef<number | null>(researchLength);
+  const speakTargetRef = useRef<number | null>(speakTargetSeconds);
+  const returnPhaseAfterDeviceRef = useRef<PracticePhase | null>(returnPhaseAfterDevice);
 
   useEffect(() => {
     topicRef.current = topic;
@@ -119,35 +178,54 @@ export function PracticeScreen() {
   }, [researchLength]);
 
   useEffect(() => {
+    speakTargetRef.current = speakTargetSeconds;
+  }, [speakTargetSeconds]);
+
+  useEffect(() => {
+    returnPhaseAfterDeviceRef.current = returnPhaseAfterDevice;
+  }, [returnPhaseAfterDevice]);
+
+  useEffect(() => {
     setFocusMode(phase === "countin" || phase === "speak");
     return () => setFocusMode(false);
   }, [phase, setFocusMode]);
 
   const stopPreviewAndMic = useCallback(async () => {
+    deviceRunRef.current += 1;
     await Promise.allSettled([api.stopPreview(), api.stopMicMeter()]);
   }, []);
 
   const syncTopicFromState = useCallback(
     (state: TopicState) => {
       setTopicState(state);
-      if (!isRepeatPreset) {
-        if (state.offered) {
-          setSelectedCategory(state.offered.categoryFilter ?? "all");
-          setTopic({
-            id: state.offered.topic.id,
-            text: state.offered.topic.text,
-            category: state.offered.topic.category,
-            source: "bank",
-          });
-        } else {
-          setTopic(null);
-        }
+      if (!isRepeatPreset && (!returnPhaseAfterDeviceRef.current || !topicRef.current)) {
+        if (state.offered) setSelectedCategory(state.offered.categoryFilter ?? "all");
+        setTopic(bankTopic(state));
       }
     },
     [isRepeatPreset],
   );
 
+  const enterResearch = useCallback(() => {
+    researchStartTimeRef.current = null;
+    researchElapsedRef.current = 0;
+    autoAdvancedRef.current = false;
+    setResearchElapsed(0);
+    setResearchPreviewReady(false);
+    setPhase("research");
+  }, []);
+
+  const enterCountIn = useCallback(() => {
+    void stopPreviewAndMic();
+    setCountInLeft(thresholds.count_in_seconds);
+    setRecordingError(null);
+    setPhase("countin");
+  }, [stopPreviewAndMic, thresholds.count_in_seconds]);
+
   const startDeviceStreams = useCallback(async () => {
+    deviceRunRef.current += 1;
+    const run = deviceRunRef.current;
+    const isStale = () => run !== deviceRunRef.current;
     setDeviceError(null);
     setHasReceivedFrame(false);
     setMicPassed(false);
@@ -160,6 +238,7 @@ export function PracticeScreen() {
         api.getTopicState().catch(() => null),
         api.listSessions().catch(() => []),
       ]);
+      if (isStale()) return;
       setInfo(appInfo);
       setDevices(devList);
       setSettings(currentSettings);
@@ -183,12 +262,14 @@ export function PracticeScreen() {
         setPreviousFocus(null);
       }
 
+      if (isStale()) return;
       if (devList.cameras.length > 0) {
         await api.startPreview((bytes) => {
           setFrame(bytes);
           setHasReceivedFrame(true);
         });
       }
+      if (isStale()) return;
       if (devList.mics.length > 0) {
         await api.startMicMeter((sample) => {
           setMicDbfs(sample.dbfs);
@@ -198,10 +279,8 @@ export function PracticeScreen() {
         });
       }
     } catch (err) {
-      const msg =
-        err && typeof err === "object" && "message" in err
-          ? String((err as { message: string }).message)
-          : "Could not open camera or microphone.";
+      if (isStale()) return;
+      const msg = errorMessage(err, "Could not open camera or microphone.");
       setDeviceError(msg);
     }
   }, [syncTopicFromState]);
@@ -240,21 +319,9 @@ export function PracticeScreen() {
       try {
         const next = await api.drawTopic(category === "all" ? null : category, false);
         setTopicState(next);
-        if (next.offered) {
-          setTopic({
-            id: next.offered.topic.id,
-            text: next.offered.topic.text,
-            category: next.offered.topic.category,
-            source: "bank",
-          });
-        } else {
-          setTopic(null);
-        }
+        setTopic(bankTopic(next));
       } catch (err) {
-        const msg =
-          err && typeof err === "object" && "message" in err
-            ? String((err as { message: string }).message)
-            : "Could not draw a topic.";
+        const msg = errorMessage(err, "Could not draw a topic.");
         showToast(msg);
       }
     },
@@ -267,19 +334,9 @@ export function PracticeScreen() {
     try {
       const next = await api.drawTopic(selectedCategory === "all" ? null : selectedCategory, true);
       setTopicState(next);
-      if (next.offered) {
-        setTopic({
-          id: next.offered.topic.id,
-          text: next.offered.topic.text,
-          category: next.offered.topic.category,
-          source: "bank",
-        });
-      }
+      if (next.offered) setTopic(bankTopic(next));
     } catch (err) {
-      const msg =
-        err && typeof err === "object" && "message" in err
-          ? String((err as { message: string }).message)
-          : "No skips left for this session.";
+      const msg = errorMessage(err, "No skips left for this session.");
       showToast(msg);
     }
   }, [isRepeatPreset, selectedCategory, showToast, topicState]);
@@ -302,14 +359,37 @@ export function PracticeScreen() {
         setCustomMode(true);
       } else if (event.key === "Enter" && topic) {
         event.preventDefault();
-        setResearchElapsed(0);
-        setResearchPreviewReady(false);
-        setPhase("research");
+        setPhase("timing");
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [phase, handleSkipTopic, isRepeatPreset, topic]);
+
+  useEffect(() => {
+    if (phase !== "timing") return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const inInput =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT");
+      if (inInput) return;
+      if (event.key === "Enter") {
+        event.preventDefault();
+        enterResearch();
+      } else if (event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        enterCountIn();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        setPhase("topic");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [phase, enterResearch, enterCountIn]);
 
   useEffect(() => {
     if (phase !== "research") return;
@@ -321,6 +401,7 @@ export function PracticeScreen() {
           setFrame(bytes);
           setResearchPreviewReady(true);
         });
+        if (!active) return;
         await api.startMicMeter((sample) => {
           if (active) setMicDbfs(sample.dbfs);
         });
@@ -335,19 +416,23 @@ export function PracticeScreen() {
   }, [phase]);
 
   useEffect(() => {
-    if (phase !== "research" || !researchPreviewReady) return;
-    const started = Date.now() - researchElapsed * 1000;
+    if (phase !== "research") return;
+    if (researchLength !== null && !researchPreviewReady) return;
+    const started = Date.now() - researchElapsedRef.current * 1000;
+    researchStartTimeRef.current = started;
     const id = window.setInterval(() => {
       const elapsed = Math.floor((Date.now() - started) / 1000);
+      researchElapsedRef.current = elapsed;
       setResearchElapsed(elapsed);
-      if (elapsed >= researchLengthRef.current) {
+      const target = researchLengthRef.current;
+      if (target !== null && elapsed >= target && !autoAdvancedRef.current) {
+        autoAdvancedRef.current = true;
         window.clearInterval(id);
-        setCountInLeft(thresholds.count_in_seconds);
-        setPhase("countin");
+        enterCountIn();
       }
     }, 250);
     return () => window.clearInterval(id);
-  }, [phase, researchPreviewReady, researchElapsed, thresholds.count_in_seconds]);
+  }, [phase, researchPreviewReady, researchLength, enterCountIn]);
 
   useEffect(() => {
     if (phase !== "research") return;
@@ -356,8 +441,7 @@ export function PracticeScreen() {
       if (target && (target.tagName === "TEXTAREA" || target.tagName === "INPUT")) return;
       if (event.key.toLowerCase() === "s") {
         event.preventDefault();
-        setCountInLeft(thresholds.count_in_seconds);
-        setPhase("countin");
+        enterCountIn();
       } else if (event.key.toLowerCase() === "k") {
         event.preventDefault();
         setTechniqueCollapsed((prev) => !prev);
@@ -365,7 +449,7 @@ export function PracticeScreen() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [phase, thresholds.count_in_seconds]);
+  }, [phase, enterCountIn]);
 
   useEffect(() => {
     if (phase !== "countin") return;
@@ -376,21 +460,21 @@ export function PracticeScreen() {
       }
     };
     window.addEventListener("keydown", onKeyDown);
+    const endsAt = Date.now() + thresholds.count_in_seconds * 1000;
     const id = window.setInterval(() => {
-      setCountInLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(id);
-          setPhase("speak");
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+      const left = Math.ceil((endsAt - Date.now()) / 1000);
+      if (left > 0) {
+        setCountInLeft(left);
+        return;
+      }
+      window.clearInterval(id);
+      setPhase("speak");
+    }, 100);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.clearInterval(id);
     };
-  }, [phase]);
+  }, [phase, thresholds.count_in_seconds]);
 
   const finishRecording = useCallback(
     async (disconnectMessage: string | null = null) => {
@@ -400,6 +484,7 @@ export function PracticeScreen() {
         setDisconnectBanner(disconnectMessage);
         showToast(disconnectMessage);
       }
+      setSaveError(null);
       setPhase("saving");
       setSavingStage("finalising");
       const activeTopic = topicRef.current;
@@ -413,23 +498,20 @@ export function PracticeScreen() {
             customCategory: activeTopic?.source === "custom" ? activeTopic.category : null,
             repeatOfSessionId: activeTopic?.repeatOfSessionId ?? null,
             researchNotes: notesRef.current,
-            researchSeconds: researchLengthRef.current,
-            targetSeconds: thresholds.target_seconds,
+            researchSeconds: researchLengthRef.current ?? 0,
+            targetSeconds: speakTargetRef.current ?? 0,
           },
           (event) => setSavingStage(event.stage),
         );
+        void refreshStreak();
         navigate(`/review/${sessionId}`, { replace: true });
       } catch (err) {
-        const msg =
-          err && typeof err === "object" && "message" in err
-            ? String((err as { message: string }).message)
-            : "Could not save the recording.";
-        showToast(msg);
+        const msg = errorMessage(err, "Could not save the recording.");
         stoppingRef.current = false;
-        setPhase("device");
+        setSaveError(msg);
       }
     },
-    [navigate, showToast, thresholds.target_seconds],
+    [navigate, showToast, refreshStreak],
   );
 
   useEffect(() => {
@@ -445,6 +527,7 @@ export function PracticeScreen() {
       await stopPreviewAndMic();
       if (!active) return;
       setRecordingLive(false);
+      setRecordingError(null);
       setSpeakElapsed(0);
       setMarks(emptyMarks);
       setCapWarningVisible(false);
@@ -456,27 +539,41 @@ export function PracticeScreen() {
       });
       unlistenStop = await api.onRecordingStopped((event) => {
         if (!active) return;
-        if (event.reason === "disconnected") {
-          const clock = formatClock(Math.round(event.durationMs / 1000));
-          void finishRecording(
-            `Recording stopped: camera or mic disconnected. The take was saved up to ${clock}.`,
+        if (event.reason === "failed") {
+          setRecordingLive(false);
+          setRecordingError(
+            event.error ?? "Camera or microphone failed to start recording.",
           );
+        } else if (event.reason === "disconnected") {
+          if (event.durationMs > 0) {
+            const clock = formatClock(Math.round(event.durationMs / 1000));
+            void finishRecording(
+              `Recording stopped: camera or mic disconnected. The take was saved up to ${clock}.`,
+            );
+          } else {
+            setRecordingLive(false);
+            setRecordingError(
+              event.error ?? "Camera or microphone disconnected before recording started.",
+            );
+          }
         } else if (event.reason === "cap") {
           void finishRecording(null);
         }
       });
+      const capSeconds = effectiveRecordingCapSeconds(
+        speakTargetRef.current,
+        thresholds.max_recording_seconds,
+      );
       try {
         await api.startRecording((bytes) => {
           if (active) setFrame(bytes);
-        });
+        }, capSeconds);
       } catch (err) {
         if (!active) return;
-        const msg =
-          err && typeof err === "object" && "message" in err
-            ? String((err as { message: string }).message)
-            : "Could not start recording.";
+        const msg = errorMessage(err, "Could not start recording.");
+        setRecordingLive(false);
+        setRecordingError(msg);
         showToast(msg);
-        setPhase("device");
       }
     }
 
@@ -487,23 +584,43 @@ export function PracticeScreen() {
       if (unlistenStart) unlistenStart();
       if (unlistenStop) unlistenStop();
     };
-  }, [phase, stopPreviewAndMic, finishRecording, showToast]);
+  }, [
+    phase,
+    recordingAttempt,
+    stopPreviewAndMic,
+    finishRecording,
+    showToast,
+    thresholds.max_recording_seconds,
+  ]);
+
+  useEffect(() => {
+    if (!isWeb || (phase !== "speak" && phase !== "saving")) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [phase]);
 
   useEffect(() => {
     if (phase !== "speak" || !recordingLive) return;
+    const capSeconds = effectiveRecordingCapSeconds(
+      speakTargetRef.current,
+      thresholds.max_recording_seconds,
+    );
     const id = window.setInterval(() => {
       if (!speakStartTimeRef.current) return;
       const elapsed = Math.floor((Date.now() - speakStartTimeRef.current) / 1000);
       setSpeakElapsed(elapsed);
-      const cap = capState(
-        elapsed,
-        thresholds.max_recording_seconds,
-        thresholds.recording_cap_warning_seconds,
-      );
-      if (cap === "warning" || cap === "capped") setCapWarningVisible(true);
-      if (elapsed >= thresholds.max_recording_seconds + 15) {
-        window.clearInterval(id);
-        void finishRecording(null);
+      if (capSeconds > 0) {
+        const cap = capState(
+          elapsed,
+          capSeconds,
+          thresholds.recording_cap_warning_seconds,
+        );
+        if (cap === "warning" || cap === "capped") setCapWarningVisible(true);
+        if (elapsed >= capSeconds + 15) {
+          window.clearInterval(id);
+          void finishRecording(null);
+        }
       }
     }, 200);
     return () => window.clearInterval(id);
@@ -518,6 +635,14 @@ export function PracticeScreen() {
   useEffect(() => {
     if (phase !== "speak") return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (recordingError) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          setRecordingError(null);
+          setPhase("research");
+        }
+        return;
+      }
       if (event.key === " " || event.key === "Escape") {
         event.preventDefault();
         void finishRecording(null);
@@ -534,7 +659,7 @@ export function PracticeScreen() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [phase, recordingLive, finishRecording]);
+  }, [phase, recordingLive, recordingError, finishRecording]);
 
   const handleDeviceChange = async (field: "cameraName" | "micName", value: string) => {
     await stopPreviewAndMic();
@@ -571,7 +696,7 @@ export function PracticeScreen() {
         <div className="flex items-center justify-between gap-4">
           <h1 className="m-0 text-[28px] font-semibold leading-tight text-text">Device check</h1>
           <div className="flex items-center gap-3">
-            {info && info.encoder !== "h264_nvenc" && (
+            {!isWeb && info && info.encoder !== "h264_nvenc" && (
               <span className="text-[12px] text-text-faint">Using CPU encoding</span>
             )}
             <Button
@@ -585,8 +710,8 @@ export function PracticeScreen() {
           </div>
         </div>
 
-        <div className="grid grid-cols-[minmax(0,720px)_320px] items-start gap-6">
-          <Stage className="aspect-video w-full max-w-[720px]">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <Stage className="aspect-video w-full">
             <CameraCanvas frame={frame} mirrored />
             {framingGuide && (
               <div aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -635,7 +760,7 @@ export function PracticeScreen() {
             <div className="flex flex-col gap-1.5 pt-1">
               <LevelMeter dbfs={micDbfs} />
               <p className="m-0 text-[13px] text-text-muted">
-                Say something — the bar should move into green.
+                Say something. The bar should move into green.
               </p>
               {devices?.micMeterFallback && (
                 <p className="m-0 text-[12px] text-text-faint">Level shown for default mic</p>
@@ -649,20 +774,20 @@ export function PracticeScreen() {
             </div>
 
             <div className="flex flex-col gap-1.5 border-t border-border pt-3 text-[13px]">
-              <div className={hasReceivedFrame ? "text-done" : "text-tally"}>
+              <DeviceStatus ready={hasReceivedFrame}>
                 {hasReceivedFrame
-                  ? "✓ Camera ready"
-                  : hasCamera
-                    ? "Waiting for camera frames"
+                  ? "Camera ready"
+                  : devices === null || hasCamera
+                    ? "Waiting for the camera"
                     : "No camera found"}
-              </div>
-              <div className={micPassed ? "text-done" : "text-text-muted"}>
+              </DeviceStatus>
+              <DeviceStatus ready={micPassed}>
                 {micPassed
-                  ? "✓ Microphone ready"
-                  : hasMic
+                  ? "Microphone ready"
+                  : devices === null || hasMic
                     ? "Speak to check microphone level"
                     : "No microphone found"}
-              </div>
+              </DeviceStatus>
             </div>
 
             {deviceError && (
@@ -676,7 +801,7 @@ export function PracticeScreen() {
                   >
                     Retry
                   </Button>
-                  {isPrivacyBlocked && (
+                  {!isWeb && isPrivacyBlocked && (
                     <>
                       <Button
                         variant="secondary"
@@ -704,7 +829,9 @@ export function PracticeScreen() {
                 disabled={!canContinue}
                 onClick={() => {
                   void stopPreviewAndMic();
-                  setPhase("topic");
+                  const nextPhase = returnPhaseAfterDevice ?? "topic";
+                  setReturnPhaseAfterDevice(null);
+                  setPhase(nextPhase);
                 }}
                 className="w-full"
               >
@@ -719,68 +846,28 @@ export function PracticeScreen() {
 
   if (phase === "topic") {
     const skipUi = skipButtonState(topicState?.offered?.skipsLeft ?? 0);
-    const researchOptions =
-      thresholds.research_seconds_options.length > 0
-        ? thresholds.research_seconds_options
-        : [180, 60];
 
     return (
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="m-0 text-[28px] font-semibold text-text">Choose a topic</h1>
-          <div className="inline-flex items-center gap-1 rounded-control border border-border bg-surface-1 p-1">
-            {researchOptions.map((secs) => {
-              const selected = researchLength === secs;
-              const label = secs === 60 ? "1:00 drill" : formatClock(secs);
-              return (
-                <button
-                  key={secs}
-                  type="button"
-                  onClick={() => setResearchLength(secs)}
-                  className={`h-7 cursor-pointer rounded-control px-3 text-[12px] font-medium tabular-nums transition-colors duration-[var(--dur-fast)] ${
-                    selected
-                      ? "bg-surface-3 text-text"
-                      : "bg-transparent text-text-muted hover:text-text"
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
         </div>
 
         {!isRepeatPreset && (
           <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => void handleSelectCategory("all")}
-              className={`h-8 shrink-0 cursor-pointer rounded-pill border px-3 text-[12px] font-medium transition-colors duration-[var(--dur-fast)] ${
-                selectedCategory === "all"
-                  ? "border-cue bg-cue/16 text-text"
-                  : "border-border bg-surface-1 text-text-muted hover:bg-surface-2 hover:text-text"
-              }`}
-            >
-              All
-            </button>
-            {rubric.categories.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => void handleSelectCategory(cat)}
-                className={`h-8 shrink-0 cursor-pointer rounded-pill border px-3 text-[12px] font-medium transition-colors duration-[var(--dur-fast)] ${
-                  selectedCategory === cat
-                    ? "border-cue bg-cue/16 text-text"
-                    : "border-border bg-surface-1 text-text-muted hover:bg-surface-2 hover:text-text"
-                }`}
+            {["all", ...rubric.categories].map((category) => (
+              <FilterChip
+                key={category}
+                selected={selectedCategory === category}
+                onClick={() => void handleSelectCategory(category)}
               >
-                {cat}
-              </button>
+                {category === "all" ? "All" : category}
+              </FilterChip>
             ))}
           </div>
         )}
 
-        <Panel className="flex flex-col gap-5 py-8">
+        <section className="flex flex-col gap-5 pt-4">
           {topicState?.filteredPoolEmpty && !topic ? (
             <div className="flex flex-col items-start gap-4">
               <div className="text-[16px] text-text">
@@ -804,13 +891,13 @@ export function PracticeScreen() {
                 )}
               </div>
 
-              <div className="max-w-[28ch] text-[40px] font-semibold leading-[1.15] text-text">
+              <div className="max-w-[24ch] text-[28px] font-semibold leading-[1.12] tracking-[-0.03em] text-balance text-text md:text-[40px]">
                 {topic?.text ?? "Loading topic…"}
               </div>
 
               {topicState && (
                 <div className="tabular-nums text-[12px] text-text-muted">
-                  Topic bank: {topicState.done}/{topicState.total} done · cycle {topicState.cycle}
+                  Topic bank: {topicState.done} of {topicState.total} done, cycle {topicState.cycle}
                 </div>
               )}
 
@@ -868,13 +955,9 @@ export function PracticeScreen() {
                   variant="primary"
                   kbd="Enter"
                   disabled={!topic}
-                  onClick={() => {
-                    setResearchElapsed(0);
-                    setResearchPreviewReady(false);
-                    setPhase("research");
-                  }}
+                  onClick={() => setPhase("timing")}
                 >
-                  Start research
+                  Continue
                 </Button>
                 {!isRepeatPreset && (
                   <Button
@@ -894,17 +977,85 @@ export function PracticeScreen() {
               </div>
             </>
           )}
+        </section>
+      </div>
+    );
+  }
+
+  if (phase === "timing") {
+    const speakAmber =
+      speakTargetSeconds !== null
+        ? Math.min(thresholds.amber_warning_seconds, Math.floor(speakTargetSeconds / 2))
+        : 0;
+
+    return (
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="m-0 text-[28px] font-semibold text-text">Set session timers</h1>
+          <Button variant="ghost" size="sm" kbd="Esc" onClick={() => setPhase("topic")}>
+            Change topic
+          </Button>
+        </div>
+
+        <Panel compact className="flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-2 text-[12px] font-medium text-text-muted">
+            <span>{topic?.category}</span>
+            {topic?.id && <span className="tabular-nums text-text-faint">{topic.id}</span>}
+            {isRepeatPreset && (
+              <span className="rounded-pill border border-cue/60 bg-cue/16 px-2 py-0.5 text-[11px] font-medium text-cue">
+                Repeat of session #{presetTopic?.repeatOfSessionNumber ?? ""}
+              </span>
+            )}
+          </div>
+          <div className="text-[18px] font-semibold leading-snug text-text">{topic?.text}</div>
         </Panel>
+
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <TimePicker
+            title="Research time"
+            presets={RESEARCH_PRESETS}
+            value={researchLength}
+            onChange={setResearchLength}
+            summary={
+              researchLength === null
+                ? "No timer. Research at your own pace and start speaking when you are ready."
+                : `Counts down from ${formatClock(researchLength)}, then the count-in starts by itself.`
+            }
+          />
+          <TimePicker
+            title="Speaking time"
+            presets={SPEAK_PRESETS}
+            value={speakTargetSeconds}
+            onChange={setSpeakTargetSeconds}
+            summary={
+              speakTargetSeconds === null
+                ? "No limit. A stopwatch counts up until you stop."
+                : `Counts down from ${formatClock(speakTargetSeconds)} and turns amber at ${formatClock(speakAmber)}.`
+            }
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="primary" kbd="Enter" onClick={enterResearch}>
+            Start research
+          </Button>
+          <Button variant="secondary" kbd="S" onClick={enterCountIn}>
+            Skip research &amp; speak now
+          </Button>
+        </div>
       </div>
     );
   }
 
   if (phase === "research") {
-    const researchTimer = countdownState(
-      researchElapsed,
-      researchLength,
-      thresholds.amber_warning_seconds,
-    );
+    const researchTimer =
+      researchLength !== null
+        ? countdownState(
+            researchElapsed,
+            researchLength,
+            Math.min(thresholds.amber_warning_seconds, Math.floor(researchLength / 2)),
+          )
+        : null;
 
     return (
       <div className="flex flex-col gap-6">
@@ -916,40 +1067,51 @@ export function PracticeScreen() {
             </div>
             <h1 className="m-0 text-[20px] font-semibold text-text">{topic?.text}</h1>
           </div>
-          <Button
-            variant="primary"
-            kbd="S"
-            onClick={() => {
-              setCountInLeft(thresholds.count_in_seconds);
-              setPhase("countin");
-            }}
-          >
-            Start speaking now
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setPhase("timing")}>
+              Change timers
+            </Button>
+            <Button variant="primary" kbd="S" onClick={enterCountIn}>
+              Start speaking now
+            </Button>
+          </div>
         </div>
 
-        <div className="grid grid-cols-[340px_1fr] items-start gap-6">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
           <div className="flex flex-col gap-4">
-            <Panel className="flex flex-col gap-3">
-              <TimerDisplay
-                label={researchTimer.label}
-                phase={researchTimer.phase}
-                size="research"
-              />
-              <TimeBar
-                elapsedSeconds={researchElapsed}
-                targetSeconds={researchLength}
-                phase={researchTimer.phase}
-              />
-              {!researchPreviewReady && (
-                <div className="text-[12px] text-text-faint">
-                  Waiting for camera preview before starting timer…
+            {researchTimer && researchLength !== null ? (
+              <Panel className="flex flex-col gap-3">
+                <TimerDisplay
+                  label={researchTimer.label}
+                  phase={researchTimer.phase}
+                  size="research"
+                />
+                <TimeBar
+                  elapsedSeconds={researchElapsed}
+                  targetSeconds={researchLength}
+                  phase={researchTimer.phase}
+                />
+                {!researchPreviewReady && (
+                  <div className="text-[12px] text-text-faint">
+                    Waiting for camera preview before starting timer…
+                  </div>
+                )}
+              </Panel>
+            ) : (
+              <Panel className="flex flex-col gap-2">
+                <div className="text-[12px] font-medium text-text-muted">Research time</div>
+                <div className="text-[32px] font-light leading-tight text-text">No timer</div>
+                <div className="tabular-nums text-[13px] text-text-muted">
+                  Elapsed {formatClock(researchElapsed)}
                 </div>
-              )}
-            </Panel>
+                <p className="m-0 pt-1 text-[13px] text-text-muted">
+                  Take as long as you need. Click Start speaking now when ready.
+                </p>
+              </Panel>
+            )}
 
             <div className="flex flex-col gap-2">
-              <Stage className="aspect-video w-[320px]">
+              <Stage className="aspect-video w-full">
                 <CameraCanvas frame={frame} mirrored />
               </Stage>
               <LevelMeter dbfs={micDbfs} />
@@ -1013,43 +1175,101 @@ export function PracticeScreen() {
   }
 
   if (phase === "countin") {
+    const total = thresholds.count_in_seconds;
     return (
-      <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-bg text-center">
+      <div className="relative flex h-full w-full flex-col items-center justify-end overflow-hidden bg-bg pb-12 text-center">
+        <StageDoor open={Math.min(1, (total - countInLeft + 1) / total)} className="absolute inset-0" />
         <div
           key={countInLeft}
-          className="tabular-nums text-[128px] font-light leading-none tracking-[-0.02em] text-text transition-opacity duration-[var(--dur-base)]"
+          role="timer"
+          className="count-in-digit tabular-nums relative text-[128px] leading-none font-semibold tracking-[-0.04em] text-text"
         >
           {countInLeft}
         </div>
-        <div className="text-[16px] text-text-muted">Recording starts…</div>
-        <div className="mt-4 flex items-center gap-2 text-[12px] text-text-faint">
-          <Kbd>Esc</Kbd>
-          <span>Cancel back to research</span>
+        <div className="relative mt-3 text-[16px] text-text">Recording starts…</div>
+        <div className="relative mt-4 flex items-center gap-2 text-[13px] text-text">
+          <Button variant="secondary" size="sm" kbd="Esc" onClick={() => setPhase("research")}>
+            Cancel
+          </Button>
         </div>
       </div>
     );
   }
 
   if (phase === "speak") {
-    const speakTimer = countdownState(
-      speakElapsed,
-      thresholds.target_seconds,
-      thresholds.amber_warning_seconds,
+    const effectiveCapSeconds = effectiveRecordingCapSeconds(
+      speakTargetSeconds,
+      thresholds.max_recording_seconds,
     );
+    const speakTimer =
+      speakTargetSeconds !== null
+        ? countdownState(
+            speakElapsed,
+            speakTargetSeconds,
+            Math.min(thresholds.amber_warning_seconds, Math.floor(speakTargetSeconds / 2)),
+          )
+        : elapsedTimerState(speakElapsed);
 
     return (
-      <div className="flex h-full w-full flex-col items-center justify-between gap-4 bg-bg p-6">
+      <div className="flex h-full w-full flex-col items-center justify-between gap-4 bg-bg p-3 md:p-6">
         <div className="flex min-h-0 w-full flex-1 items-center justify-center">
           <Stage
             live={recordingLive}
-            className="aspect-video max-h-full w-full max-w-[1200px]"
+            className="h-full w-full max-w-[1280px] md:aspect-video md:h-auto md:max-h-full"
           >
             <CameraCanvas frame={frame} mirrored />
 
-            {!recordingLive && (
-              <div className="absolute inset-0 flex items-center justify-center bg-black/70 text-[16px] text-text">
-                Starting camera…
+            {recordingError ? (
+              <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/80 p-6">
+                <Panel className="flex max-w-[480px] flex-col gap-4 border-tally">
+                  <div className="text-[16px] font-semibold text-text">
+                    Could not start recording
+                  </div>
+                  <p className="m-0 text-[13px] leading-[1.5] text-text-muted">
+                    {recordingError}
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => {
+                        setRecordingError(null);
+                        setRecordingAttempt((n) => n + 1);
+                      }}
+                    >
+                      Retry recording
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      kbd="Esc"
+                      onClick={() => {
+                        setRecordingError(null);
+                        setPhase("research");
+                      }}
+                    >
+                      Back to research
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setRecordingError(null);
+                        setReturnPhaseAfterDevice("research");
+                        setPhase("device");
+                      }}
+                    >
+                      Check camera &amp; mic
+                    </Button>
+                  </div>
+                </Panel>
               </div>
+            ) : (
+              !recordingLive && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/70 text-[16px] text-text">
+                  Starting camera…
+                </div>
+              )
             )}
 
             {recordingLive && (
@@ -1059,13 +1279,13 @@ export function PracticeScreen() {
               </div>
             )}
 
-            <div className="absolute top-4 right-4 max-w-[440px] rounded-control bg-bg/75 px-3 py-1.5 text-right text-[14px] text-text-muted">
+            <div className="absolute top-14 right-4 left-4 rounded-control bg-bg/75 px-3 py-1.5 text-[14px] text-text md:top-4 md:left-auto md:max-w-[440px] md:text-right">
               {topic?.text}
             </div>
 
-            {capWarningVisible && (
+            {capWarningVisible && effectiveCapSeconds > 0 && (
               <div className="absolute top-14 left-1/2 -translate-x-1/2 rounded-control border border-amber bg-surface-3 px-4 py-2 text-[13px] font-medium text-text">
-                Recording stops at 10:00.
+                Recording stops at {formatClock(effectiveCapSeconds)}.
               </div>
             )}
 
@@ -1075,14 +1295,19 @@ export function PracticeScreen() {
               </div>
             )}
 
-            <div className="stage-scrim absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 px-6 pt-16 pb-6">
-              <TimerDisplay
-                label={speakTimer.label}
-                phase={speakTimer.phase}
-                size="speak"
-              />
+            <div className="stage-scrim absolute inset-x-0 bottom-0 flex flex-col items-start justify-between gap-4 px-4 pt-16 pb-6 md:flex-row md:items-end md:px-6">
+              <div className="flex flex-col gap-1">
+                {speakTargetSeconds === null && (
+                  <span className="text-[12px] font-medium text-text-muted">No time limit</span>
+                )}
+                <TimerDisplay
+                  label={speakTimer.label}
+                  phase={speakTimer.phase}
+                  size="speak"
+                />
+              </div>
 
-              <div className="flex flex-col items-end gap-2">
+              <div className="flex gap-2 md:flex-col md:items-end">
                 <button
                   type="button"
                   disabled={!recordingLive}
@@ -1091,7 +1316,7 @@ export function PracticeScreen() {
                       setMarks((prev) => applyMark(prev, "intro", markMs));
                     });
                   }}
-                  className={`inline-flex cursor-pointer items-center gap-2 rounded-control border px-3 py-1.5 text-[13px] font-medium ${
+                  className={`inline-flex cursor-pointer items-center gap-2 rounded-control border min-h-10 px-3 py-1.5 text-[13px] font-medium disabled:opacity-40 md:min-h-0 ${
                     marks.introMs !== null
                       ? "border-done bg-done/16 text-done"
                       : "border-border-strong bg-bg/80 text-text"
@@ -1113,7 +1338,7 @@ export function PracticeScreen() {
                       setMarks((prev) => applyMark(prev, "conclusion", markMs));
                     });
                   }}
-                  className={`inline-flex cursor-pointer items-center gap-2 rounded-control border px-3 py-1.5 text-[13px] font-medium ${
+                  className={`inline-flex cursor-pointer items-center gap-2 rounded-control border min-h-10 px-3 py-1.5 text-[13px] font-medium disabled:opacity-40 md:min-h-0 ${
                     marks.conclusionMs !== null
                       ? "border-done bg-done/16 text-done"
                       : "border-border-strong bg-bg/80 text-text"
@@ -1129,20 +1354,24 @@ export function PracticeScreen() {
               </div>
             </div>
 
-            <TimeBar
-              elapsedSeconds={speakElapsed}
-              targetSeconds={thresholds.target_seconds}
-              phase={speakTimer.phase}
-              isOvertime={speakTimer.isOvertime}
-              className="absolute inset-x-0 bottom-0"
-            />
+            {speakTargetSeconds !== null && (
+              <TimeBar
+                elapsedSeconds={speakElapsed}
+                targetSeconds={speakTargetSeconds}
+                phase={speakTimer.phase}
+                isOvertime={speakTimer.isOvertime}
+                className="absolute inset-x-0 bottom-0"
+              />
+            )}
           </Stage>
         </div>
 
         <div className="flex items-center justify-center">
-          <Button variant="danger" kbd="Space" onClick={() => void finishRecording(null)}>
-            Stop
-          </Button>
+          {!recordingError && (
+            <Button variant="danger" kbd="Space" onClick={() => void finishRecording(null)}>
+              Stop
+            </Button>
+          )}
         </div>
       </div>
     );
@@ -1153,7 +1382,9 @@ export function PracticeScreen() {
   return (
     <div className="flex min-h-[540px] items-center justify-center">
       <Panel className="w-full max-w-[440px]">
-        <h1 className="m-0 text-[20px] font-semibold text-text">Saving your take</h1>
+        <h1 className="m-0 text-[20px] font-semibold text-text">
+          {saveError ? "Your take is not saved yet" : "Saving your take"}
+        </h1>
         <div className="mt-4 flex flex-col gap-3">
           {savingSteps.map((step, idx) => {
             const doneStep = savingStage === "done" || idx < currentIdx;
@@ -1172,6 +1403,21 @@ export function PracticeScreen() {
             );
           })}
         </div>
+        {saveError && (
+          <div className="mt-6 flex flex-col gap-4 border-t border-border pt-5">
+            <p role="alert" className="m-0 text-[14px] text-text">
+              {saveError}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="primary" onClick={() => void finishRecording(null)}>
+                Try saving again
+              </Button>
+              <Button variant="ghost" onClick={() => setPhase("research")}>
+                Discard and go back
+              </Button>
+            </div>
+          </div>
+        )}
       </Panel>
     </div>
   );

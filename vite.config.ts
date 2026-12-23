@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => ({
     },
   },
   define: {
-    "import.meta.env.VITE_API": JSON.stringify(mode === "mock" ? "mock" : "tauri"),
+    "import.meta.env.VITE_API": JSON.stringify(mode === "mock" || mode === "web" ? mode : "tauri"),
   },
   clearScreen: false,
   server: {
