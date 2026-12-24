@@ -81,4 +81,4 @@ Built with Tauri 2, Rust, React 19, TypeScript, Tailwind CSS 4, Three.js, FFmpeg
 
 ## Licence
 
-Green Room's source code is under the [MIT License](LICENSE). The Windows installer bundles FFmpeg 9.1 (GPL-3.0, run as a separate program). The CrisperWhisper model weights, downloaded during Setup, are for **non-commercial use only**. Details are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Copyright (c) 2026 Akshat Tomar. All rights reserved. You may use the app and read the code, but not copy, change or reuse it without permission: see [LICENSE](LICENSE). The Windows installer bundles FFmpeg 9.1 (GPL-3.0, run as a separate program). The CrisperWhisper model weights, downloaded during Setup, are for **non-commercial use only**. Details are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

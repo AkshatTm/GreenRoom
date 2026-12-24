@@ -6,6 +6,10 @@ All notable changes to Green Room are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- The licence changed from MIT to all rights reserved. See `LICENSE`.
+
 ## [4.1.2] - 2026-12-24
 
 - The speech model is no longer loaded when the app starts. It loads when a take needs transcribing, and closes after two idle minutes or before a recording starts.

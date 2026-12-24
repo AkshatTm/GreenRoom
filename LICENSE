@@ -1,21 +1,33 @@
-MIT License
+Green Room Source-Available Licence
 
-Copyright (c) 2026 Akshat Tomar
+Copyright (c) 2026 Akshat Tomar. All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+This is not an open-source licence.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+You may:
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+1. Use the official website and the official installers for your own practice,
+   free of charge.
+2. Read the source code in this repository to understand how it works.
+
+Without written permission from the copyright holder, you may not:
+
+1. Copy, modify, merge, publish, distribute, sublicense or sell the source code,
+   design, text or artwork, in whole or in part.
+2. Use any part of it in another project, product or service.
+3. Submit any part of it, changed or unchanged, as your own work, including for
+   a course, assignment, competition or job application.
+4. Host or offer a copy of the app, or one derived from it.
+5. Use the Green Room name or logo for anything else.
+
+Rights that GitHub's Terms of Service give other GitHub users, such as viewing
+and forking a public repository on GitHub, are not extended by this licence.
+
+Third-party components keep their own licences. See THIRD_PARTY_NOTICES.md.
+
+The software is provided "as is", without warranty of any kind. To the extent the
+law allows, the copyright holder is not liable for any claim or damage arising
+from it or from its use.
+
+To ask for permission, open an issue at
+https://github.com/AkshatTm/GreenRoom/issues
