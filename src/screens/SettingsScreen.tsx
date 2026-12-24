@@ -367,6 +367,22 @@ export function SettingsScreen() {
           </Section>
 
           <Section title="Transcription">
+            <label className="flex cursor-pointer items-start gap-3 text-[14px] text-text">
+              <input
+                type="checkbox"
+                checked={settings?.transcription !== false}
+                disabled={!settings}
+                onChange={(event) => void updateSetting("transcription", event.target.checked)}
+                className="mt-1 accent-cue"
+              />
+              <span>
+                Transcribe takes
+                <span className="block text-[13px] text-text-muted">
+                  Gives transcripts, pauses and filler counts, and needs about 5 GB of memory while it
+                  works. Turn it off on computers with 8 GB or less.
+                </span>
+              </span>
+            </label>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className={fieldClass}>
                 <span className={labelClass}>Model size</span>

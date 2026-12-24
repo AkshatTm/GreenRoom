@@ -643,7 +643,9 @@ function SummarySession({ id }: { id: string | undefined }) {
                     <div className="h-4 w-4/5 rounded-control bg-surface-2" />
                   </div>
                 ) : lines.length === 0 ? (
-                  <p className="m-0 text-[14px] text-text-muted">No transcript for this recording.</p>
+                  <p className="m-0 text-[14px] text-text-muted">
+                    No transcript for this recording. Transcription is switched on or off in Settings.
+                  </p>
                 ) : (
                   lines.map((line, idx) => (
                     <TranscriptLine

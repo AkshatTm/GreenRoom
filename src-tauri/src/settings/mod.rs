@@ -35,6 +35,8 @@ pub struct AppSettings {
     pub last_pack_folder: Option<String>,
     #[serde(default)]
     pub config_upgrade_notice: Option<String>,
+    #[serde(default)]
+    pub transcription: Option<bool>,
 }
 
 fn default_true() -> bool {
@@ -58,6 +60,7 @@ impl Default for AppSettings {
             framing_guide_default: true,
             last_pack_folder: None,
             config_upgrade_notice: None,
+            transcription: None,
         }
     }
 }
@@ -93,6 +96,8 @@ pub struct SettingsPatch {
     pub last_pack_folder: Option<Option<String>>,
     #[serde(default, deserialize_with = "present")]
     pub config_upgrade_notice: Option<Option<String>>,
+    #[serde(default)]
+    pub transcription: Option<bool>,
 }
 
 const SETTINGS_KEY: &str = "app_settings";
@@ -213,6 +218,9 @@ pub fn apply_settings_patch(conn: &Connection, patch: SettingsPatch) -> AppResul
         if matches!(val.as_str(), "small" | "medium" | "turbo" | "large") {
             current.asr_model = val;
         }
+    }
+    if let Some(val) = patch.transcription {
+        current.transcription = Some(val);
     }
     if let Some(val) = patch.asr_device {
         if matches!(val.as_str(), "cuda" | "cpu") {

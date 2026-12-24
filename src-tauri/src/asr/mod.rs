@@ -691,6 +691,14 @@ impl AsrManager {
         }
     }
 
+    pub fn release_if_idle(&self) {
+        if let Ok(mut guard) = self.worker.try_lock() {
+            if let Some(proc) = guard.take() {
+                proc.shutdown();
+            }
+        }
+    }
+
     pub fn shutdown(&self) {
         if let Ok(mut guard) = self.worker.lock() {
             if let Some(proc) = guard.take() {
@@ -698,6 +706,36 @@ impl AsrManager {
             }
         }
     }
+}
+
+#[repr(C)]
+struct MemoryStatus {
+    length: u32,
+    load: u32,
+    total_physical: u64,
+    rest: [u64; 6],
+}
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn GlobalMemoryStatusEx(status: *mut MemoryStatus) -> i32;
+}
+
+pub fn total_memory_bytes() -> u64 {
+    let mut status = MemoryStatus {
+        length: std::mem::size_of::<MemoryStatus>() as u32,
+        load: 0,
+        total_physical: 0,
+        rest: [0; 6],
+    };
+    if unsafe { GlobalMemoryStatusEx(&mut status) } == 0 {
+        return 0;
+    }
+    status.total_physical
+}
+
+pub fn default_transcription(total_bytes: u64) -> bool {
+    total_bytes >= 11 * 1024 * 1024 * 1024
 }
 
 fn send_and_wait<F>(

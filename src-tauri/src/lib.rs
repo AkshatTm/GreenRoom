@@ -20,7 +20,7 @@ use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::asr::AsrManager;
+use crate::asr::{default_transcription, total_memory_bytes, AsrManager};
 use crate::capture::CaptureManager;
 use crate::commands::AppState;
 use crate::config_files::{
@@ -71,28 +71,21 @@ fn finish_boot_after_migration(
         }
     }
 
-    let warm_model = initial_settings.asr_model.clone();
-    let warm_device = initial_settings.asr_device.clone();
-    let warm_setup_done = initial_settings.setup_completed && !migrated;
+    if initial_settings.transcription.is_none() {
+        let _ = apply_settings_patch(
+            &conn,
+            SettingsPatch {
+                transcription: Some(default_transcription(total_memory_bytes())),
+                ..Default::default()
+            },
+        );
+    }
 
     if let Ok(mut guard) = state.db.lock() {
         *guard = Some(conn);
     }
 
     state.jobs.start_background(handle.clone());
-
-    if warm_setup_done {
-        let warm_handle = handle.clone();
-        tauri::async_runtime::spawn_blocking(move || {
-            let state = warm_handle.state::<AppState>();
-            if AsrManager::venv_python_path(&state.dirs).is_file() {
-                let _ = state.asr.load_model(&state.dirs, &warm_model, &warm_device, |_, _| {});
-                if let Ok(status) = state.asr.status(&state.dirs) {
-                    let _ = warm_handle.emit("asr://status", status);
-                }
-            }
-        });
-    }
 
     Ok(())
 }

@@ -1,3 +1,4 @@
+use std::time::Duration;
 use std::fs;
 use std::sync::Arc;
 
@@ -24,6 +25,8 @@ use crate::metrics::{
 use crate::scoring::{compute_manual_pillar_pct, compute_scores, ComputedScores, ManualPillarPct};
 use crate::settings::load_settings;
 use crate::sync::ensure_recorded_here;
+
+const IDLE_RELEASE: Duration = Duration::from_secs(120);
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -86,6 +89,10 @@ impl JobQueue {
                 let _ = state.with_db(reset_interrupted_jobs);
             }
             loop {
+                if app.state::<AppState>().capture.is_recording() {
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                    continue;
+                }
                 let next = {
                     let state = app.state::<AppState>();
                     state.with_db(pop_next_queued_job).ok().flatten()
@@ -106,7 +113,16 @@ impl JobQueue {
                         }
                     }
                     None => {
-                        notify.notified().await;
+                        if tokio::time::timeout(IDLE_RELEASE, notify.notified())
+                            .await
+                            .is_err()
+                        {
+                            let app_clone = app.clone();
+                            let _ = tauri::async_runtime::spawn_blocking(move || {
+                                app_clone.state::<AppState>().asr.release_if_idle();
+                            })
+                            .await;
+                        }
                     }
                 }
             }
