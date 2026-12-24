@@ -184,7 +184,7 @@ export function LandingScreen() {
       </main>
 
       <footer className="mx-auto flex max-w-[1200px] flex-wrap justify-between gap-3 border-t border-border px-5 py-8 text-[13px] text-text-muted md:px-10">
-        <span>Green Room is free to use. © 2026 Akshat Tomar. All rights reserved.</span>
+        <span>© 2026 Akshat Tomar. Green Room is free and open source under the GNU AGPL v3.0.</span>
         <nav aria-label="Footer" className="flex gap-4">
           <a href="/privacy.html" className="text-text-muted hover:text-text">
             Privacy

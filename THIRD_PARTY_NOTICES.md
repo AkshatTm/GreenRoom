@@ -2,7 +2,7 @@ Third-party software, bundled binaries, model weights, and fonts used by Green R
 
 # Third-party notices
 
-Green Room's own source code is all rights reserved (see [LICENSE](LICENSE)). The installer and first-run setup rely on third-party binaries, libraries, fonts, and model weights governed by their own licences listed below.
+Green Room's own source code is licensed under the GNU AGPL v3.0 (see [LICENSE](LICENSE)). The installer and first-run setup rely on third-party binaries, libraries, fonts, and model weights governed by their own licences listed below.
 
 ## Bundled sidecar binaries
 

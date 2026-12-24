@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-- The licence changed from MIT to all rights reserved. See `LICENSE`.
+- The licence changed from MIT to the GNU AGPL v3.0. See `LICENSE`.
 
 ## [4.1.2] - 2026-12-24
 
