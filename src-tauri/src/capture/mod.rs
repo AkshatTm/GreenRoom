@@ -421,6 +421,13 @@ impl CaptureManager {
         Ok(())
     }
 
+    pub fn is_recording(&self) -> bool {
+        self.inner
+            .lock()
+            .map(|guard| guard.recording.is_some())
+            .unwrap_or(false)
+    }
+
     pub fn mark_hotkey(&self, kind: &str) -> AppResult<i64> {
         let guard = self
             .inner
@@ -549,6 +556,8 @@ fn recording_output_args(encoder: &str, recording_mp4: &Path) -> Vec<OsString> {
     args.extend_from_slice(&[
         "-pix_fmt",
         "yuv420p",
+        "-af",
+        "aresample=async=1:first_pts=0",
         "-c:a",
         "aac",
         "-ar",
@@ -945,6 +954,28 @@ mod tests {
         assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         assert!(fs::metadata(&file).unwrap().len() > 0);
         assert!(output.stdout.starts_with(&[0xff, 0xd8]));
+    }
+
+    #[test]
+    fn a_hole_in_the_microphone_stream_is_filled_with_silence() {
+        let ffmpeg = resolve_sidecar_path("ffmpeg").unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("take.mp4");
+        let recorded = Command::new(&ffmpeg)
+            .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i"])
+            .arg("testsrc=size=320x240:rate=30:duration=3[out0];sine=duration=2,asetpts='if(gt(N,0),PTS+1/TB,PTS)'[out1]")
+            .args(recording_output_args("libx264", &file))
+            .output()
+            .unwrap();
+        assert!(recorded.status.success(), "{}", String::from_utf8_lossy(&recorded.stderr));
+        let decoded = Command::new(&ffmpeg)
+            .args(["-v", "error", "-i"])
+            .arg(&file)
+            .args(["-map", "0:a", "-f", "s16le", "-ar", "48000", "-ac", "1", "pipe:1"])
+            .output()
+            .unwrap();
+        let seconds = decoded.stdout.len() as f64 / 2.0 / 48000.0;
+        assert!(seconds > 2.9, "only {seconds} seconds of sound for a 3 second take");
     }
 
     #[test]

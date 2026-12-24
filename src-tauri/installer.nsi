@@ -113,7 +113,7 @@ Section "Green Room" SecMain
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\GreenRoom" "DisplayName" "Green Room"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\GreenRoom" "DisplayVersion" "4.1.1"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\GreenRoom" "DisplayVersion" "4.1.2"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\GreenRoom" "Publisher" "Akshat Tomar"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\GreenRoom" "DisplayIcon" "$INSTDIR\GreenRoom.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\GreenRoom" "UninstallString" "$\"$INSTDIR\Uninstall.exe$\""

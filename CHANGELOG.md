@@ -6,9 +6,15 @@ All notable changes to Green Room are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.1.2] - 2026-12-24
+
+- The speech model is no longer loaded when the app starts. It loads when a take needs transcribing, and closes after two idle minutes or before a recording starts.
+- New **Transcribe takes** switch in Settings. It starts off on computers with less than 11 GB of memory.
+
 ## [4.1.1] - 2026-12-23
 
 - Fixed the Windows app stopping the camera and microphone after about a second, which left takes roughly one second long.
+- Fixed sound running about a second ahead of the picture. Gaps in the microphone stream are now filled with silence.
 - The app log now records why a take ended unexpectedly.
 
 ## [4.1.0] - 2026-12-23

@@ -420,6 +420,7 @@ pub fn start_recording(
 ) -> AppResult<()> {
     let configs = state.load_configs()?;
     let settings = state.with_db(load_settings)?;
+    state.asr.release_if_idle();
     let effective_max = max_recording_seconds.unwrap_or(configs.thresholds.max_recording_seconds);
     state.capture.start_recording(
         app,
@@ -514,7 +515,11 @@ pub async fn stop_recording(
                     encoder: finished.encoder,
                 },
             )?;
-            enqueue_job(conn, &row.id)?;
+            if load_settings(conn)?.transcription == Some(false) {
+                crate::db::mark_session_processed(conn, &row.id)?;
+            } else {
+                enqueue_job(conn, &row.id)?;
+            }
             Ok(row.id)
         })?;
         state.jobs.wake();

@@ -80,6 +80,14 @@ Optional. See [ACCOUNTS.md](ACCOUNTS.md) for what is uploaded and how deletion b
 
 Use the bin on Home, the **Delete** button on Review and Summary, or tick several sessions in History and delete them together. Every delete asks for confirmation.
 
+## Transcription and memory
+
+**Settings → Transcribe takes** controls speech recognition. It needs about 5 GB of memory while working and is closed again after two idle minutes, so the first result after a pause takes longer. It starts off on computers with less than 11 GB of memory. It uses an NVIDIA graphics card when there is one, otherwise the processor.
+
+## Using an Android phone as the camera
+
+On Android 14 or later, connect the phone with a data cable, open the USB notification on the phone and choose **Webcam**, then pick it under **Settings → Camera**. Not every phone offers this.
+
 ## Keyboard shortcuts
 
 Press `?` anywhere outside text inputs and Speak mode to open the in-app shortcuts reference.

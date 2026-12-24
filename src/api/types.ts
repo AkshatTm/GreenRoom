@@ -70,6 +70,7 @@ export type AppSettings = {
   encoder: string | null;
   asrModel: "small" | "medium" | "turbo" | "large";
   asrDevice: "cuda" | "cpu";
+  transcription?: boolean | null;
   setupCompleted: boolean;
   setupSkipped: boolean;
   maxTopicSkips: number | null;
